@@ -1,0 +1,359 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShareId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalShareId(id) {
+      return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function isValidTemplatePair(pair) {
+      return pair is map
+        && pair.keys().hasAll(['title', 'description'])
+        && pair.keys().hasOnly(['title', 'description'])
+        && pair.title is string && pair.title.size() <= 200
+        && pair.description is string && pair.description.size() <= 1000;
+    }
+
+    function isValidTemplates(templates) {
+      return templates is map
+        && templates.keys().hasAll(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
+        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
+        && isValidTemplatePair(templates.birthday)
+        && isValidTemplatePair(templates.anniversary)
+        && isValidTemplatePair(templates.yahrzeit)
+        && isValidTemplatePair(templates.chalakah)
+        && isValidTemplatePair(templates.batMitzvah)
+        && isValidTemplatePair(templates.barMitzvah);
+    }
+
+    function isValidMilestones(m) {
+      return m is map
+        && m.keys().hasAll(['chalakah', 'batMitzvah', 'barMitzvah'])
+        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah'])
+        && m.chalakah is bool
+        && m.batMitzvah is bool
+        && m.barMitzvah is bool;
+    }
+
+    function isValidAdarPreference(pref) {
+      return pref is string && pref.size() <= 16 && (pref == 'adar_b' || pref == 'adar_a' || pref == 'both');
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'theme', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.theme is string && data.theme.size() <= 16 && (data.theme == 'light' || data.theme == 'dark')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventList(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'yearsAhead', 'defaultAdarPreference',
+          'milestones', 'templates', 'googleCalendarId', 'googleCalendarSummary',
+          'lastSyncedIso', 'shareEnabled', 'shareId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'yearsAhead', 'defaultAdarPreference',
+          'milestones', 'templates', 'googleCalendarId', 'googleCalendarSummary',
+          'lastSyncedIso', 'shareEnabled', 'shareId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.yearsAhead is int && data.yearsAhead >= 1 && data.yearsAhead <= 30
+        && isValidAdarPreference(data.defaultAdarPreference)
+        && isValidMilestones(data.milestones)
+        && isValidTemplates(data.templates)
+        && data.googleCalendarId is string && data.googleCalendarId.size() <= 256
+        && data.googleCalendarSummary is string && data.googleCalendarSummary.size() <= 150
+        && data.lastSyncedIso is string && data.lastSyncedIso.size() <= 40
+        && data.shareEnabled is bool
+        && isValidOptionalShareId(data.shareId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHebrewEventItem(data, listId) {
+      return data.keys().hasAll([
+          'listId', 'ownerId', 'firstName', 'lastName', 'eventType', 'gender',
+          'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay', 'afterSunset',
+          'hebDay', 'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'listId', 'ownerId', 'firstName', 'lastName', 'eventType', 'gender',
+          'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay', 'afterSunset',
+          'hebDay', 'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.listId is string && data.listId.size() <= 128 && data.listId == listId
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() <= 80
+        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit')
+        && data.gender is string && data.gender.size() <= 16 && (data.gender == 'male' || data.gender == 'female' || data.gender == 'unspecified')
+        && data.sourceCalendar is string && data.sourceCalendar.size() <= 16 && (data.sourceCalendar == 'gregorian' || data.sourceCalendar == 'hebrew')
+        && data.gregYear is int && (data.gregYear == 0 || (data.gregYear >= 1800 && data.gregYear <= 2200))
+        && data.gregMonth is int && data.gregMonth >= 0 && data.gregMonth <= 12
+        && data.gregDay is int && data.gregDay >= 0 && data.gregDay <= 31
+        && data.afterSunset is bool
+        && data.hebDay is int && data.hebDay >= 1 && data.hebDay <= 30
+        && data.hebMonth is int && data.hebMonth >= 1 && data.hebMonth <= 13
+        && data.hebYear is int && (data.hebYear == 0 || (data.hebYear >= 5000 && data.hebYear <= 6500))
+        && isValidAdarPreference(data.adarPreference)
+        && data.enableMilestones is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedListPublic(data, shareId) {
+      return data.keys().hasAll([
+          'shareId', 'ownerId', 'listId', 'title', 'description',
+          'yearsAhead', 'defaultAdarPreference', 'milestones', 'templates',
+          'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shareId', 'ownerId', 'listId', 'title', 'description',
+          'yearsAhead', 'defaultAdarPreference', 'milestones', 'templates',
+          'active', 'createdAt', 'updatedAt'
+        ])
+        && isValidShareId(data.shareId) && data.shareId == shareId
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && isValidId(data.listId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.yearsAhead is int && data.yearsAhead >= 1 && data.yearsAhead <= 30
+        && isValidAdarPreference(data.defaultAdarPreference)
+        && isValidMilestones(data.milestones)
+        && isValidTemplates(data.templates)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedEventPublic(data, shareId) {
+      return data.keys().hasAll([
+          'shareId', 'ownerId', 'isPublic', 'firstName', 'lastName', 'eventType',
+          'gender', 'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
+          'afterSunset', 'hebDay', 'hebMonth', 'hebYear', 'adarPreference',
+          'enableMilestones', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shareId', 'ownerId', 'isPublic', 'firstName', 'lastName', 'eventType',
+          'gender', 'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
+          'afterSunset', 'hebDay', 'hebMonth', 'hebYear', 'adarPreference',
+          'enableMilestones', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidShareId(data.shareId) && data.shareId == shareId
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.isPublic is bool
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() <= 80
+        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit')
+        && data.gender is string && data.gender.size() <= 16 && (data.gender == 'male' || data.gender == 'female' || data.gender == 'unspecified')
+        && data.sourceCalendar is string && data.sourceCalendar.size() <= 16 && (data.sourceCalendar == 'gregorian' || data.sourceCalendar == 'hebrew')
+        && data.gregYear is int && (data.gregYear == 0 || (data.gregYear >= 1800 && data.gregYear <= 2200))
+        && data.gregMonth is int && data.gregMonth >= 0 && data.gregMonth <= 12
+        && data.gregDay is int && data.gregDay >= 0 && data.gregDay <= 31
+        && data.afterSunset is bool
+        && data.hebDay is int && data.hebDay >= 1 && data.hebDay <= 30
+        && data.hebMonth is int && data.hebMonth >= 1 && data.hebMonth <= 13
+        && data.hebYear is int && (data.hebYear == 0 || (data.hebYear >= 5000 && data.hebYear <= 6500))
+        && isValidAdarPreference(data.adarPreference)
+        && data.enableMilestones is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Private User Profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 2. Private Event Lists
+    match /lists/{listId} {
+      allow get: if isValidId(listId) && isSignedIn() && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(listId)
+        && isVerifiedUser()
+        && isValidEventList(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidEventList(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'yearsAhead', 'defaultAdarPreference',
+            'milestones', 'templates', 'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'googleCalendarId', 'googleCalendarSummary', 'lastSyncedIso', 'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'shareEnabled', 'shareId', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(listId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      // 3. Events Subcollection (Master Gate checks parent list owner)
+      match /events/{eventId} {
+        allow get: if isValidId(listId) && isValidId(eventId) && isSignedIn() && resource != null && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(listId) && isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(listId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && isValidHebrewEventItem(incoming(), listId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/lists/$(listId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(listId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && isValidHebrewEventItem(incoming(), listId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().listId == existing().listId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/lists/$(listId)).data.ownerId == request.auth.uid
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'firstName', 'lastName', 'eventType', 'gender', 'sourceCalendar',
+              'gregYear', 'gregMonth', 'gregDay', 'afterSunset', 'hebDay',
+              'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
+              'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(listId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/lists/$(listId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // 4. Shared Read-Only Public Projection (capability token shareId, no list scraping)
+    match /sharedLists/{shareId} {
+      allow get: if isValidShareId(shareId) && resource != null && (existing().active == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if false;
+      allow create: if isValidShareId(shareId)
+        && isVerifiedUser()
+        && isValidSharedListPublic(incoming(), shareId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/lists/$(incoming().listId)).data.ownerId == request.auth.uid;
+      allow update: if isValidShareId(shareId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidSharedListPublic(incoming(), shareId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().shareId == existing().shareId
+        && incoming().listId == existing().listId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'yearsAhead', 'defaultAdarPreference',
+            'milestones', 'templates', 'active', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidShareId(shareId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      match /events/{eventId} {
+        allow get: if isValidShareId(shareId) && isValidId(eventId) && resource != null && (existing().isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+        allow list: if isValidShareId(shareId) && resource.data.shareId == shareId && resource.data.isPublic == true;
+        allow create: if isValidShareId(shareId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && isValidSharedEventPublic(incoming(), shareId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid;
+        allow update: if isValidShareId(shareId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && isValidSharedEventPublic(incoming(), shareId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().shareId == existing().shareId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isPublic', 'firstName', 'lastName', 'eventType', 'gender',
+              'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
+              'afterSunset', 'hebDay', 'hebMonth', 'hebYear',
+              'adarPreference', 'enableMilestones', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidShareId(shareId)
+          && isValidId(eventId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

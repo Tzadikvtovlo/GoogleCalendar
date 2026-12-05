@@ -1,0 +1,8 @@
+{
+  "name": "לוח עברי ליומן גוגל",
+  "description": "מערכת מתקדמת לניהול ימי הולדת, נישואין ויארצייט לפי התאריך העברי, ייבוא אקסל עם מיפוי טורים גמיש, וסנכרון ישיר ליומן גוגל ולקבצי ICS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

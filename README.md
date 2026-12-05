@@ -1,11 +1,15 @@
-<div align="center">
+# לוח עברי ליומן גוגל — ניהול ימי הולדת, נישואין ויארצייט
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+מערכת לניהול רשימות אירועים לפי התאריך העברי וסנכרון ישיר ליומן Google ולקבצי ICS.
 
-  <h1>Built with AI Studio</h2>
+## יכולות עיקריות
+- התחברות מאובטחת עם חשבון Google ושמירת נתונים פרטית לכל משתמש ב-Cloud Firestore.
+- ניהול מספר רשימות נפרדות, כשכל רשימה יכולה להסתנכרן ליומן Google ייעודי משלה.
+- חישוב עברי אוטומטי כולל לפני/אחרי שקיעה, כללי אדר א׳/ב׳, בר/בת מצווה וחלאקה.
+- ייבוא גמיש מקבצי Excel / CSV, ייצוא ICS, ויצירת קישור צפייה ציבורי רנדומלי לקריאה בלבד לפי בחירה.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## הרצה מקומית
+```bash
+npm install
+npm run dev
+```

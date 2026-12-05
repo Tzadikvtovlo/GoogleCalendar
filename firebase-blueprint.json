@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "פרופיל משתמש והעדפות ממשק",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "theme", "createdAt", "updatedAt"]
+    },
+    "TemplatePair": {
+      "title": "TemplatePair",
+      "description": "תבנית כותרת ותיאור לסוג אירוע",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": ["title", "description"]
+    },
+    "MilestoneSettings": {
+      "title": "MilestoneSettings",
+      "description": "הגדרות ציוני דרך אוטומטיים",
+      "type": "object",
+      "properties": {
+        "chalakah": { "type": "boolean" },
+        "batMitzvah": { "type": "boolean" },
+        "barMitzvah": { "type": "boolean" }
+      },
+      "required": ["chalakah", "batMitzvah", "barMitzvah"]
+    },
+    "EventList": {
+      "title": "EventList",
+      "description": "רשימת אירועים עבריים של משתמש",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "yearsAhead": {
+          "type": "integer"
+        },
+        "defaultAdarPreference": {
+          "type": "string",
+          "enum": ["adar_b", "adar_a", "both"],
+          "maxLength": 16
+        },
+        "milestones": {
+          "$ref": "#/entities/MilestoneSettings"
+        },
+        "templates": {
+          "type": "object",
+          "properties": {
+            "birthday": { "$ref": "#/entities/TemplatePair" },
+            "anniversary": { "$ref": "#/entities/TemplatePair" },
+            "yahrzeit": { "$ref": "#/entities/TemplatePair" },
+            "chalakah": { "$ref": "#/entities/TemplatePair" },
+            "batMitzvah": { "$ref": "#/entities/TemplatePair" },
+            "barMitzvah": { "$ref": "#/entities/TemplatePair" }
+          },
+          "required": ["birthday", "anniversary", "yahrzeit", "chalakah", "batMitzvah", "barMitzvah"]
+        },
+        "googleCalendarId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "googleCalendarSummary": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "lastSyncedIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "shareEnabled": {
+          "type": "boolean"
+        },
+        "shareId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "yearsAhead",
+        "defaultAdarPreference",
+        "milestones",
+        "templates",
+        "googleCalendarId",
+        "googleCalendarSummary",
+        "lastSyncedIso",
+        "shareEnabled",
+        "shareId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HebrewEventItem": {
+      "title": "HebrewEventItem",
+      "description": "אירוע עברי בודד בתוך רשימה",
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lastName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["birthday", "anniversary", "yahrzeit"],
+          "maxLength": 20
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "unspecified"],
+          "maxLength": 16
+        },
+        "sourceCalendar": {
+          "type": "string",
+          "enum": ["gregorian", "hebrew"],
+          "maxLength": 16
+        },
+        "gregYear": { "type": "integer" },
+        "gregMonth": { "type": "integer" },
+        "gregDay": { "type": "integer" },
+        "afterSunset": { "type": "boolean" },
+        "hebDay": { "type": "integer" },
+        "hebMonth": { "type": "integer" },
+        "hebYear": { "type": "integer" },
+        "adarPreference": {
+          "type": "string",
+          "enum": ["adar_b", "adar_a", "both"],
+          "maxLength": 16
+        },
+        "enableMilestones": { "type": "boolean" },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listId",
+        "ownerId",
+        "firstName",
+        "lastName",
+        "eventType",
+        "gender",
+        "sourceCalendar",
+        "gregYear",
+        "gregMonth",
+        "gregDay",
+        "afterSunset",
+        "hebDay",
+        "hebMonth",
+        "hebYear",
+        "adarPreference",
+        "enableMilestones",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedListPublic": {
+      "title": "SharedListPublic",
+      "description": "הקרנה פומבית לקריאה בלבד של רשימה משותפת ללא פרטי בעלים מזהים",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "yearsAhead": { "type": "integer" },
+        "defaultAdarPreference": {
+          "type": "string",
+          "enum": ["adar_b", "adar_a", "both"],
+          "maxLength": 16
+        },
+        "milestones": {
+          "$ref": "#/entities/MilestoneSettings"
+        },
+        "templates": {
+          "type": "object"
+        },
+        "active": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "shareId",
+        "ownerId",
+        "listId",
+        "title",
+        "description",
+        "yearsAhead",
+        "defaultAdarPreference",
+        "milestones",
+        "templates",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedEventPublic": {
+      "title": "SharedEventPublic",
+      "description": "פריט אירוע פומבי לקריאה בלבד תחת רשימה משותפת",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublic": { "type": "boolean" },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastName": { "type": "string", "maxLength": 80 },
+        "eventType": { "type": "string", "enum": ["birthday", "anniversary", "yahrzeit"], "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"], "maxLength": 16 },
+        "sourceCalendar": { "type": "string", "enum": ["gregorian", "hebrew"], "maxLength": 16 },
+        "gregYear": { "type": "integer" },
+        "gregMonth": { "type": "integer" },
+        "gregDay": { "type": "integer" },
+        "afterSunset": { "type": "boolean" },
+        "hebDay": { "type": "integer" },
+        "hebMonth": { "type": "integer" },
+        "hebYear": { "type": "integer" },
+        "adarPreference": { "type": "string", "enum": ["adar_b", "adar_a", "both"], "maxLength": 16 },
+        "enableMilestones": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shareId",
+        "ownerId",
+        "isPublic",
+        "firstName",
+        "lastName",
+        "eventType",
+        "gender",
+        "sourceCalendar",
+        "gregYear",
+        "gregMonth",
+        "gregDay",
+        "afterSunset",
+        "hebDay",
+        "hebMonth",
+        "hebYear",
+        "adarPreference",
+        "enableMilestones",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "פרופיל והעדפות משתמש פרטיים"
+    },
+    "/lists/{listId}": {
+      "schema": { "$ref": "#/entities/EventList" },
+      "description": "רשימות אירועים עבריים פרטיות של משתמשים"
+    },
+    "/lists/{listId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/HebrewEventItem" },
+      "description": "אירועים עבריים השייכים לרשימה"
+    },
+    "/sharedLists/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedListPublic" },
+      "description": "רשימה משותפת לקריאה בלבד לפי מזהה שיתוף"
+    },
+    "/sharedLists/{shareId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/SharedEventPublic" },
+      "description": "אירועים תחת רשימה משותפת לקריאה בלבד"
+    }
+  }
+}
