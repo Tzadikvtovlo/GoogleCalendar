@@ -151,7 +151,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   return (
     <div className="space-y-5">
       {/* Workspace Action Header */}
-      <div className="surface-card rounded-xl p-5 space-y-4">
+      <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
@@ -296,7 +296,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
       </div>
 
       {/* Table Content */}
-      <div className="surface-card rounded-xl overflow-hidden">
+      <div className="surface-card rounded-2xl overflow-hidden">
         {isLoading ? (
           <div className="p-6 space-y-3">
             {[1, 2, 3, 4].map((i) => (
@@ -383,17 +383,17 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                       nextOcc !== null &&
                       nextOcc.daysFromToday >= 0 &&
                       nextOcc.daysFromToday <= 14;
-                    const typeAccent =
+                    const typeTextTone =
                       event.eventType === 'birthday'
-                        ? 'bg-sky-500'
+                        ? 'text-blue-700 dark:text-blue-400'
                         : event.eventType === 'anniversary'
-                        ? 'bg-amber-500'
-                        : 'bg-indigo-500';
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-indigo-700 dark:text-indigo-400';
 
                     return (
                       <tr
                         key={event.id}
-                        className="hover:bg-sky-50/50 dark:hover:bg-slate-800/45 transition-colors"
+                        className="hover:bg-sky-50/55 dark:hover:bg-slate-800/45 transition-colors"
                       >
                         <td className="py-3 pr-4 pl-2">
                           <input
@@ -410,11 +410,9 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                             {fullName}
                           </div>
                           <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            <span
-                              aria-hidden="true"
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${typeAccent}`}
-                            />
-                            <span>{EVENT_TYPE_LABELS[event.eventType]}</span>
+                            <span className={`font-medium ${typeTextTone}`}>
+                              {EVENT_TYPE_LABELS[event.eventType]}
+                            </span>
                             {decoded.cleanNotes && (
                               <>
                                 <span aria-hidden="true">·</span>

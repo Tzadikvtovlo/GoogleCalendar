@@ -26,8 +26,8 @@ export const Header: React.FC<HeaderProps> = ({
   isSharedMode = false,
 }) => {
   return (
-    <header className="no-print sticky top-0 z-30 w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
-      <div className="h-[3px] w-full bg-gradient-to-l from-sky-500 via-blue-700 to-amber-500/85" />
+    <header className="no-print sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+      <div className="h-[2px] w-full bg-gradient-to-l from-amber-500/80 via-blue-700 to-sky-500" />
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Wordmark */}
         <a
@@ -38,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
               onSelectView('events');
             }
           }}
-          className="text-xl font-bold font-display tracking-tight text-slate-800 dark:text-white whitespace-nowrap shrink-0"
+          className="text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
         >
           לוח עברי
         </a>

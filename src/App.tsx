@@ -876,6 +876,13 @@ function MainApp() {
           >
             ייבוא יומן / ICS
           </button>
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {theme === 'dark' ? 'בהיר' : 'כהה'}
+          </button>
         </div>
       )}
 
@@ -910,6 +917,8 @@ function MainApp() {
               setActiveListId(offlineLists[0]?.id || DEMO_LIST.id);
             }}
             isSigningIn={isSigningIn}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
             onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
           />
         ) : (

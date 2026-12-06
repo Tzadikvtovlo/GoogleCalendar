@@ -299,7 +299,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl my-6 flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-4xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl my-6 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div>

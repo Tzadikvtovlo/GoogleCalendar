@@ -359,7 +359,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl my-6 overflow-hidden">
+      <div className="w-full max-w-5xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl my-6 overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5">

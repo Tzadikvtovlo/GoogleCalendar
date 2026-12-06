@@ -192,7 +192,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
             תבניות ונוסחים לאירועי היומן
@@ -215,7 +215,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Category Selector */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-1 h-fit">
+        <div className="lg:col-span-4 surface-card rounded-2xl p-3 space-y-1 h-fit">
           {TEMPLATE_SECTIONS.map((sec) => {
             const isActive = sec.key === activeKey;
             return (
@@ -223,10 +223,10 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                 key={sec.key}
                 type="button"
                 onClick={() => setActiveKey(sec.key)}
-                className={`w-full text-right p-3 rounded-lg transition-colors cursor-pointer ${
+                className={`w-full text-right p-3 rounded-xl border transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    ? 'bg-sky-50/90 dark:bg-blue-950/55 border-sky-200/80 dark:border-blue-800/60 text-blue-800 dark:text-blue-200'
+                    : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
                 }`}
               >
                 <div className="text-sm font-semibold">{sec.label}</div>
@@ -239,7 +239,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
         </div>
 
         {/* Editor & Live Preview */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+        <div className="lg:col-span-8 surface-card rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -326,7 +326,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
           </div>
 
           {/* Live Preview */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div className="surface-inset p-4 rounded-xl space-y-1.5">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               תצוגה מקדימה חיה ביומן גוגל
             </div>

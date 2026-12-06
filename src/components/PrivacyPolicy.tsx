@@ -129,7 +129,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ open, on
       aria-modal="true"
       aria-label="מדיניות פרטיות"
     >
-      <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl p-6 relative">
+      <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl p-6 relative">
         <button
           type="button"
           onClick={onClose}
@@ -147,7 +147,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ open, on
 export const PrivacyPolicyPage: React.FC<{ onBackHome: () => void }> = ({ onBackHome }) => {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-10 shadow-sm">
+      <div className="surface-card rounded-2xl p-6 sm:p-10">
         <PrivacyPolicyContent standalone onBackHome={onBackHome} />
       </div>
     </div>

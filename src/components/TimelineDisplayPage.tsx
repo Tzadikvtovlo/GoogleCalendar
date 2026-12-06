@@ -106,7 +106,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Summary Strip */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5">
+      <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
@@ -121,7 +121,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
             >
               <Printer size={15} />
               <span>הדפסה</span>
@@ -129,7 +129,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
             <button
               type="button"
               onClick={handleDownloadIcs}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer whitespace-nowrap"
             >
               <Download size={15} />
               <span>הורד ICS</span>
@@ -138,26 +138,26 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
         </div>
 
         {/* 4-column KPI strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <div className="surface-inset p-3.5 rounded-xl">
             <div className="text-xs text-slate-500 dark:text-slate-400">אירועים ברשימה</div>
             <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-0.5">
               {summary.totalEvents}
             </div>
           </div>
-          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950">
+          <div className="surface-inset p-3.5 rounded-xl">
             <div className="text-xs text-slate-500 dark:text-slate-400">ב-30 הימים הקרובים</div>
             <div className="text-xl font-bold font-mono-num text-blue-700 dark:text-blue-400 mt-0.5">
               {summary.next30}
             </div>
           </div>
-          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950">
+          <div className="surface-inset p-3.5 rounded-xl">
             <div className="text-xs text-slate-500 dark:text-slate-400">ציוני דרך השנה</div>
             <div className="text-xl font-bold font-mono-num text-amber-700 dark:text-amber-400 mt-0.5">
               {summary.milestonesNextYear}
             </div>
           </div>
-          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950">
+          <div className="surface-inset p-3.5 rounded-xl">
             <div className="text-xs text-slate-500 dark:text-slate-400">טווח חישוב</div>
             <div className="text-xl font-bold font-mono-num text-slate-900 dark:text-white mt-0.5">
               {summary.yearsAhead} שנים
@@ -223,7 +223,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
 
       {/* Grouped Timeline */}
       {groupedByMonth.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="surface-card rounded-2xl p-10 text-center text-sm text-slate-500 dark:text-slate-400">
           אין אירועים בטווח הזמן או בסינון שנבחרו.
         </div>
       ) : (
@@ -231,10 +231,10 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
           {groupedByMonth.map((group) => (
             <section
               key={group.label}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+              className="surface-card rounded-2xl overflow-hidden"
             >
-              <div className="px-5 py-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              <div className="px-5 py-3 bg-slate-100/75 dark:bg-slate-950/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <h2 className="text-base font-bold font-display text-slate-900 dark:text-white">
                   {group.label}
                 </h2>
                 <span className="text-xs font-mono-num text-slate-500 dark:text-slate-400">

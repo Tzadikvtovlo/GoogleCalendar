@@ -55,7 +55,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl p-6 space-y-5">
+      <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">
             דף תצוגה ייעודי ושיתוף רשימה

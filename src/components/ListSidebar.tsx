@@ -65,7 +65,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
   return (
     <aside className="no-print w-full lg:w-[276px] shrink-0 space-y-5">
       {/* Lists Panel */}
-      <div className="surface-card rounded-xl p-4 space-y-4">
+      <div className="surface-card rounded-2xl p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             הרשימות שלי
@@ -177,7 +177,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
 
       {/* Actions & Exports */}
       {activeList && (
-        <div className="surface-card rounded-xl p-4 space-y-1.5">
+        <div className="surface-card rounded-2xl p-4 space-y-1.5">
           <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-1">
             כלי הרשימה וייצוא
           </h3>
@@ -221,19 +221,45 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
       )}
 
       {/* Account & Theme Controls */}
-      <div className="surface-card rounded-xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="surface-card rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
             מראה ממשק
           </span>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+          <div
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70"
+            role="group"
+            aria-label="מראה ממשק"
           >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            <span>{theme === 'dark' ? 'מצב בהיר' : 'מצב כהה'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (theme !== 'light') onToggleTheme();
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                theme === 'light'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Sun size={13} />
+              <span>בהיר</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (theme !== 'dark') onToggleTheme();
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Moon size={13} />
+              <span>כהה</span>
+            </button>
+          </div>
         </div>
 
         {user ? (
