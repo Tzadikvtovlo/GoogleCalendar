@@ -28,7 +28,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
 
         {standalone && onBackHome && (
           <a
-            href="/"
+            href="./"
             onClick={(e) => {
               e.preventDefault();
               onBackHome();

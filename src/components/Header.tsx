@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Wordmark */}
         <a
-          href={isSharedMode ? '/' : '#/'}
+          href={isSharedMode ? './' : '#/'}
           onClick={(e) => {
             if (!isSharedMode) {
               e.preventDefault();
@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center shrink-0">
           {isSharedMode ? (
             <a
-              href="/"
+              href="./"
               className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors whitespace-nowrap shrink-0"
             >
               צור רשימה משלך

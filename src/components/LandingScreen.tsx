@@ -89,7 +89,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
       <footer className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
         <span>לוח עברי ליומן גוגל — ניהול רשימות תאריכים עבריים</span>
         <a
-          href="/?privacy=1"
+          href="?privacy=1"
           onClick={(e) => {
             if (onOpenPrivacy) {
               e.preventDefault();

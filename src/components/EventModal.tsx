@@ -63,6 +63,7 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customDescription, setCustomDescription] = useState<string>('');
+  const [sourceGoogleEventIds, setSourceGoogleEventIds] = useState<string[]>([]);
   const [showCustomWording, setShowCustomWording] = useState<boolean>(false);
   const [activeCustomField, setActiveCustomField] = useState<'title' | 'description'>('title');
   const [isSaving, setIsSaving] = useState(false);
@@ -90,6 +91,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       setNotes(decoded.cleanNotes);
       setCustomTitle(decoded.customTitle);
       setCustomDescription(decoded.customDescription);
+      setSourceGoogleEventIds(decoded.sourceGoogleEventIds);
       setShowCustomWording(Boolean(decoded.customTitle || decoded.customDescription));
     } else {
       const today = new Date();
@@ -110,6 +112,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       setNotes('');
       setCustomTitle('');
       setCustomDescription('');
+      setSourceGoogleEventIds([]);
       setShowCustomWording(false);
     }
   }, [open, editingEvent, list.defaultAdarPreference]);
@@ -162,8 +165,8 @@ export const EventModal: React.FC<EventModalProps> = ({
     isLeapYear(resolvedHeb.hebYear);
 
   const encodedNotes = useMemo(
-    () => encodeEventNotes(notes, customTitle, customDescription),
-    [notes, customTitle, customDescription]
+    () => encodeEventNotes(notes, customTitle, customDescription, sourceGoogleEventIds),
+    [notes, customTitle, customDescription, sourceGoogleEventIds]
   );
 
   const liveRenderedPreview = useMemo(() => {

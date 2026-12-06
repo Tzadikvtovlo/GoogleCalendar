@@ -1,8 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Calendar,
   FileSpreadsheet,
+  FileUp,
+  Link2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Trash2,
@@ -31,6 +35,8 @@ interface EventsTableProps {
   onDeleteEvent: (event: HebrewEventDoc) => void;
   onBulkDelete: (events: HebrewEventDoc[]) => void;
   onOpenExcelImport: () => void;
+  onOpenCalendarImport: (tab?: 'ics' | 'google') => void;
+  onOpenGoogleSync: () => void;
   onUpdateYearsAhead: (years: number) => void;
 }
 
@@ -43,6 +49,8 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   onDeleteEvent,
   onBulkDelete,
   onOpenExcelImport,
+  onOpenCalendarImport,
+  onOpenGoogleSync,
   onUpdateYearsAhead,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -184,8 +192,16 @@ export const EventsTable: React.FC<EventsTableProps> = ({
 
             <button
               type="button"
+              onClick={() => onOpenCalendarImport('ics')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FileUp size={16} />
+              <span>ייבוא יומן / ICS</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenExcelImport}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
             >
               <FileSpreadsheet size={16} />
               <span>ייבוא מאקסל / Sheets</span>
@@ -200,6 +216,29 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             </button>
           </div>
         </div>
+
+        {list.googleCalendarId && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-sky-50/80 dark:bg-blue-950/35 border border-sky-200/80 dark:border-blue-900/60 text-xs">
+            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+              <Link2 size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
+              <span>
+                רשימה זו מקושרת ישירות ליומן Google:{' '}
+                <strong className="font-semibold">
+                  {list.googleCalendarSummary || list.googleCalendarId}
+                </strong>
+                . כל עריכה שתבצעו כאן תוכל להסתנכרן בחזרה ליומן בלחיצה אחת.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenGoogleSync}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-700 hover:bg-blue-800 text-white transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              <span>עדכן יומן Google עכשיו</span>
+            </button>
+          </div>
+        )}
 
         {/* Search & Filter Toolbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -275,7 +314,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               הוסיפו יום הולדת, יום נישואין או יום פטירה ראשון ידנית, או העלו קובץ אקסל / קישור Google Sheets עם מיפוי טורים מהיר.
             </p>
-            <div className="flex items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={onAddEvent}
@@ -283,6 +322,14 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               >
                 <Plus size={16} />
                 <span>הוסף אירוע ראשון</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenCalendarImport('google')}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <Calendar size={16} />
+                <span>ייבוא מיומן Google / ICS</span>
               </button>
               <button
                 type="button"

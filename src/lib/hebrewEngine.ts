@@ -18,53 +18,114 @@ export interface DecodedEventNotes {
   cleanNotes: string;
   customTitle: string;
   customDescription: string;
+  sourceGoogleEventIds: string[];
 }
 
 export function decodeEventNotes(rawNotes?: string): DecodedEventNotes {
   const raw = String(rawNotes || '');
   const startIdx = raw.lastIndexOf(CUSTOM_MARKER_PREFIX);
   if (startIdx === -1) {
-    return { cleanNotes: raw, customTitle: '', customDescription: '' };
+    return {
+      cleanNotes: raw,
+      customTitle: '',
+      customDescription: '',
+      sourceGoogleEventIds: [],
+    };
   }
   const endIdx = raw.indexOf(CUSTOM_MARKER_SUFFIX, startIdx + CUSTOM_MARKER_PREFIX.length);
   if (endIdx === -1) {
-    return { cleanNotes: raw, customTitle: '', customDescription: '' };
+    return {
+      cleanNotes: raw,
+      customTitle: '',
+      customDescription: '',
+      sourceGoogleEventIds: [],
+    };
   }
   const jsonPart = raw.slice(startIdx + CUSTOM_MARKER_PREFIX.length, endIdx);
   const before = raw.slice(0, startIdx).trim();
   const after = raw.slice(endIdx + CUSTOM_MARKER_SUFFIX.length).trim();
   const cleanNotes = [before, after].filter(Boolean).join(' ').trim();
   try {
-    const parsed = JSON.parse(jsonPart) as { t?: unknown; d?: unknown };
+    const parsed = JSON.parse(jsonPart) as {
+      t?: unknown;
+      d?: unknown;
+      g?: unknown;
+      gs?: unknown;
+    };
+    const gids: string[] = [];
+    if (typeof parsed.g === 'string' && parsed.g.trim()) {
+      gids.push(parsed.g.trim());
+    }
+    if (Array.isArray(parsed.gs)) {
+      for (const item of parsed.gs) {
+        if (typeof item === 'string' && item.trim() && !gids.includes(item.trim())) {
+          gids.push(item.trim());
+        }
+      }
+    }
     return {
       cleanNotes,
       customTitle: typeof parsed.t === 'string' ? parsed.t : '',
       customDescription: typeof parsed.d === 'string' ? parsed.d : '',
+      sourceGoogleEventIds: gids,
     };
   } catch {
-    return { cleanNotes: raw, customTitle: '', customDescription: '' };
+    return {
+      cleanNotes: raw,
+      customTitle: '',
+      customDescription: '',
+      sourceGoogleEventIds: [],
+    };
   }
 }
 
 export function encodeEventNotes(
   cleanNotes: string,
   customTitle: string,
-  customDescription: string
+  customDescription: string,
+  sourceGoogleEventIds?: string[]
 ): string {
   const clean = cleanNotes.trim();
   const t = customTitle.trim();
   const d = customDescription.trim();
-  if (!t && !d) {
+  const gs = Array.from(
+    new Set((sourceGoogleEventIds || []).map((id) => id.trim()).filter(Boolean))
+  );
+
+  if (!t && !d && gs.length === 0) {
     return clean.slice(0, 500);
   }
-  const payload: { t?: string; d?: string } = {};
-  if (t) payload.t = t;
-  if (d) payload.d = d;
-  const marker = `${CUSTOM_MARKER_PREFIX}${JSON.stringify(payload)}${CUSTOM_MARKER_SUFFIX}`;
+
+  const buildMarker = (gids: string[]) => {
+    const payload: { t?: string; d?: string; g?: string; gs?: string[] } = {};
+    if (t) payload.t = t;
+    if (d) payload.d = d;
+    if (gids.length === 1) payload.g = gids[0];
+    else if (gids.length > 1) payload.gs = gids;
+    return `${CUSTOM_MARKER_PREFIX}${JSON.stringify(payload)}${CUSTOM_MARKER_SUFFIX}`;
+  };
+
+  let fittedGs = [...gs];
+  let marker = buildMarker(fittedGs);
+  while (marker.length > 460 && fittedGs.length > 1) {
+    fittedGs.pop();
+    marker = buildMarker(fittedGs);
+  }
+  if (marker.length > 495 && fittedGs.length > 0) {
+    fittedGs = [];
+    marker = buildMarker(fittedGs);
+  }
+  if (marker.length > 500) {
+    return clean.slice(0, 500);
+  }
+
   if (!clean) {
-    return marker.slice(0, 500);
+    return marker;
   }
   const maxCleanLen = Math.max(0, 500 - marker.length - 1);
+  if (maxCleanLen === 0) {
+    return marker;
+  }
   return `${clean.slice(0, maxCleanLen)} ${marker}`.trim();
 }
 

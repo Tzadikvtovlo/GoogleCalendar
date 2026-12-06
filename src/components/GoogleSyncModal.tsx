@@ -372,6 +372,21 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
                   ללא שינוי: <strong>{plan.unchangedCount}</strong>
                 </div>
               </div>
+              {plan.toDelete.length > 0 && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                  <div className="font-medium text-slate-700 dark:text-slate-300">
+                    פירוט אירועים שיוחלפו או יוסרו:
+                  </div>
+                  {plan.toDelete.slice(0, 4).map((d) => (
+                    <div key={d.googleEventId} className="truncate">
+                      • {d.summary} ({d.startDate})
+                    </div>
+                  ))}
+                  {plan.toDelete.length > 4 && (
+                    <div>ועוד {plan.toDelete.length - 4} נוספים...</div>
+                  )}
+                </div>
+              )}
             </div>
 
             {isSyncing && (

@@ -21,7 +21,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   if (!open) return null;
 
   const shareUrl = list.shareId
-    ? `${window.location.origin}/?share=${encodeURIComponent(list.shareId)}`
+    ? `${window.location.origin}${window.location.pathname}?share=${encodeURIComponent(list.shareId)}`
     : '';
 
   const handleToggle = async () => {

@@ -38,6 +38,11 @@ import { ListSidebar } from './components/ListSidebar';
 import { EventsTable } from './components/EventsTable';
 import { EventModal } from './components/EventModal';
 import { ExcelImportModal } from './components/ExcelImportModal';
+import {
+  CalendarImportExecution,
+  CalendarImportModal,
+  CalendarImportTab,
+} from './components/CalendarImportModal';
 import { TemplatesStudio } from './components/TemplatesStudio';
 import { TimelineDisplayPage } from './components/TimelineDisplayPage';
 import { ListSettingsModal } from './components/ListSettingsModal';
@@ -287,6 +292,10 @@ function MainApp() {
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<HebrewEventDoc | null>(null);
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
+  const [calendarImportState, setCalendarImportState] = useState<{
+    open: boolean;
+    tab: CalendarImportTab;
+  }>({ open: false, tab: 'ics' });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
@@ -580,6 +589,74 @@ function MainApp() {
     }
   };
 
+  const handleCalendarImportComplete = async (payload: CalendarImportExecution) => {
+    if (!effectiveActiveList) return;
+    let targetListId = effectiveActiveList.id;
+
+    if (payload.targetMode === 'new') {
+      const listName = payload.newListName || 'יומן מיובא';
+      const desc = payload.linkGoogleCalendar
+        ? `מיובא ומקושר לעריכה ישירה מול יומן Google: ${payload.linkGoogleCalendar.calendarSummary}`
+        : 'רשימה שיובאה מקובץ יומן (ICS)';
+
+      if (user) {
+        const created = await createEventList(user.uid, {
+          name: listName,
+          description: desc,
+        });
+        targetListId = created.id;
+        setActiveListId(created.id);
+      } else if (demoMode) {
+        const newId = `offline_list_${Date.now()}`;
+        const created: EventListDoc = {
+          ...DEMO_LIST,
+          id: newId,
+          name: listName,
+          description: desc,
+        };
+        setOfflineLists((prev) => [...prev, created]);
+        targetListId = newId;
+        setActiveListId(newId);
+      }
+    }
+
+    if (user) {
+      if (payload.linkGoogleCalendar) {
+        await updateListCalendarSync(
+          targetListId,
+          payload.linkGoogleCalendar.calendarId,
+          payload.linkGoogleCalendar.calendarSummary,
+          ''
+        );
+      }
+      const res = await bulkImportEvents(
+        targetListId,
+        user.uid,
+        payload.toAdd,
+        payload.toUpdate
+      );
+      if (payload.linkGoogleCalendar) {
+        showToast(
+          `יובאו ${res.added} אירועים וקושרו ליומן "${payload.linkGoogleCalendar.calendarSummary}". ניתן לערוך ולסנכרן ישירות.`
+        );
+      } else {
+        showToast(`יובאו ${res.added} אירועים חדשים ועודכנו ${res.updated} קיימים`);
+      }
+    } else if (demoMode) {
+      const updMap = new Map(payload.toUpdate.map((u) => [u.eventId, u.data]));
+      setOfflineEvents((prev) => [
+        ...prev.map((e) => (updMap.has(e.id) ? { ...e, ...updMap.get(e.id)! } : e)),
+        ...payload.toAdd.map((a, idx) => ({
+          ...a,
+          id: `offline_cal_${Date.now()}_${idx}`,
+          listId: targetListId,
+          ownerId: 'offline',
+        })),
+      ]);
+      showToast(`יובאו ${payload.toAdd.length} אירועים ונשמרו מקומית`);
+    }
+  };
+
   const handleSaveListSettings = async (updates: {
     name: string;
     description: string;
@@ -687,7 +764,7 @@ function MainApp() {
         />
         <PrivacyPolicyPage
           onBackHome={() => {
-            window.location.href = '/';
+            window.location.href = window.location.pathname;
           }}
         />
       </div>
@@ -792,6 +869,13 @@ function MainApp() {
           >
             ייבוא אקסל
           </button>
+          <button
+            type="button"
+            onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            ייבוא יומן / ICS
+          </button>
         </div>
       )}
 
@@ -839,6 +923,9 @@ function MainApp() {
               onUpdateYearsAhead={(y) => void handleUpdateYearsAhead(y)}
               onDeleteList={handleDeleteList}
               onDownloadIcs={handleDownloadIcs}
+              onOpenCalendarImport={(tab = 'ics') =>
+                setCalendarImportState({ open: true, tab })
+              }
               onOpenShareModal={() => {
                 if (!user) {
                   showToast('יש להתחבר עם Google כדי להפעיל קישור שיתוף ציבורי');
@@ -874,6 +961,16 @@ function MainApp() {
                   onDeleteEvent={handleDeleteEvent}
                   onBulkDelete={handleBulkDelete}
                   onOpenExcelImport={() => setIsExcelModalOpen(true)}
+                  onOpenCalendarImport={(tab = 'ics') =>
+                    setCalendarImportState({ open: true, tab })
+                  }
+                  onOpenGoogleSync={() => {
+                    if (!user) {
+                      showToast('יש להתחבר עם Google לסנכרון ישיר ליומן');
+                      return;
+                    }
+                    setIsSyncModalOpen(true);
+                  }}
                   onUpdateYearsAhead={(y) => void handleUpdateYearsAhead(y)}
                 />
               ) : activeView === 'timeline' ? (
@@ -912,6 +1009,17 @@ function MainApp() {
             existingEvents={effectiveEvents}
             onClose={() => setIsExcelModalOpen(false)}
             onImport={handleExcelImport}
+          />
+
+          <CalendarImportModal
+            open={calendarImportState.open}
+            initialTab={calendarImportState.tab}
+            isSignedIn={Boolean(user)}
+            activeList={effectiveActiveList}
+            existingEvents={effectiveEvents}
+            onSignIn={handleSignIn}
+            onClose={() => setCalendarImportState((prev) => ({ ...prev, open: false }))}
+            onImport={handleCalendarImportComplete}
           />
 
           <ListSettingsModal

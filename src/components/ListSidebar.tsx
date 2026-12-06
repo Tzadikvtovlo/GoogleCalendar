@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Download,
+  FileUp,
   LogIn,
   LogOut,
   Moon,
@@ -22,6 +23,7 @@ interface ListSidebarProps {
   onUpdateYearsAhead: (years: number) => void;
   onDeleteList: (list: EventListDoc) => void;
   onDownloadIcs: () => void;
+  onOpenCalendarImport: (tab?: 'ics' | 'google') => void;
   onOpenShareModal: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -39,6 +41,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
   onUpdateYearsAhead,
   onDeleteList,
   onDownloadIcs,
+  onOpenCalendarImport,
   onOpenShareModal,
   theme,
   onToggleTheme,
@@ -195,6 +198,15 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
           >
             <Share2 size={16} className="text-slate-500 shrink-0" />
             <span>קישור לדף תצוגה ייעודי</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenCalendarImport('google')}
+            className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 rounded-lg transition-colors cursor-pointer"
+          >
+            <FileUp size={16} className="text-slate-500 shrink-0" />
+            <span>ייבוא מיומן Google / קובץ ICS</span>
           </button>
 
           <button

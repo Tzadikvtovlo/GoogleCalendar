@@ -1,4 +1,5 @@
 import { ComputedOccurrence, EventListDoc } from '../types/calendar';
+import { decodeEventNotes } from './hebrewEngine';
 
 const CALENDAR_API_BASE = 'https://www.googleapis.com/calendar/v3';
 
@@ -7,6 +8,17 @@ export interface GoogleCalendarSummaryItem {
   summary: string;
   primary?: boolean;
   accessRole?: string;
+}
+
+export interface GoogleCalendarRawEvent {
+  googleEventId: string;
+  recurringEventId?: string;
+  summary: string;
+  description: string;
+  startRaw: string;
+  hasEveningTime: boolean;
+  isRecurring: boolean;
+  extendedPrivate?: Record<string, string>;
 }
 
 export interface SyncDiffItem {
@@ -43,6 +55,12 @@ function buildCalendarEventPayload(listId: string, occ: ComputedOccurrence) {
         hebrewListId: listId,
         hebrewOccKey: occ.occurrenceKey,
         hebrewEventId: occ.eventId,
+        hebrewDay: String(occ.event.hebDay),
+        hebrewMonth: String(occ.event.hebMonth),
+        hebrewYear: String(occ.event.hebYear || 0),
+        hebrewEventType: occ.event.eventType,
+        hebrewFirstName: occ.event.firstName.slice(0, 80),
+        hebrewLastName: occ.event.lastName.slice(0, 80),
       },
     },
   };
@@ -68,6 +86,85 @@ export async function fetchWritableCalendars(
     primary: Boolean(item.primary),
     accessRole: item.accessRole,
   }));
+}
+
+export async function fetchReadableCalendars(
+  accessToken: string
+): Promise<GoogleCalendarSummaryItem[]> {
+  const res = await fetch(
+    `${CALENDAR_API_BASE}/users/me/calendarList?maxResults=100`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`שגיאה בטעינת יומני גוגל (${res.status}): ${errText}`);
+  }
+  const data = await res.json();
+  return (data.items || []).map((item: any) => ({
+    id: item.id,
+    summary: item.summaryOverride || item.summary || item.id,
+    primary: Boolean(item.primary),
+    accessRole: item.accessRole,
+  }));
+}
+
+function checkGoogleDateTimeEvening(dateTime?: string): boolean {
+  if (!dateTime) return false;
+  const match = dateTime.match(/T(\d{2}):(\d{2})/);
+  if (!match) return false;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return hour > 18 || (hour === 18 && minute >= 30);
+}
+
+export async function fetchGoogleCalendarEventsForImport(
+  accessToken: string,
+  calendarId: string
+): Promise<GoogleCalendarRawEvent[]> {
+  const items: GoogleCalendarRawEvent[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+
+  do {
+    const params = new URLSearchParams({
+      maxResults: '250',
+      singleEvents: 'false',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+
+    const res = await fetch(
+      `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`שגיאה בקריאת אירועי היומן (${res.status}): ${errText}`);
+    }
+    const data = await res.json();
+    for (const ev of data.items || []) {
+      if (ev.status === 'cancelled') continue;
+      const startDate: string = ev.start?.date || ev.start?.dateTime || '';
+      if (!startDate) continue;
+      items.push({
+        googleEventId: ev.id,
+        recurringEventId: ev.recurringEventId || undefined,
+        summary: ev.summary || '',
+        description: ev.description || '',
+        startRaw: startDate,
+        hasEveningTime: checkGoogleDateTimeEvening(ev.start?.dateTime),
+        isRecurring: Array.isArray(ev.recurrence) && ev.recurrence.length > 0,
+        extendedPrivate: ev.extendedProperties?.private || undefined,
+      });
+    }
+    pageToken = data.nextPageToken;
+    pages++;
+  } while (pageToken && pages < 12);
+
+  return items;
 }
 
 export async function createDedicatedCalendar(
@@ -107,7 +204,19 @@ export async function planCalendarSync(
   list: EventListDoc,
   occurrences: ComputedOccurrence[]
 ): Promise<CalendarSyncPlan> {
-  // Fetch all existing events tagged with this hebrewListId
+  // Collect any original Google Calendar event IDs linked to imported events in this list
+  const legacyGoogleIds = new Set<string>();
+  const seenEventIds = new Set<string>();
+  for (const occ of occurrences) {
+    if (seenEventIds.has(occ.eventId)) continue;
+    seenEventIds.add(occ.eventId);
+    const decoded = decodeEventNotes(occ.event.notes);
+    for (const gid of decoded.sourceGoogleEventIds) {
+      legacyGoogleIds.add(gid);
+    }
+  }
+
+  // Fetch existing events tagged with this hebrewListId
   const existingMap = new Map<
     string,
     { id: string; summary: string; description: string; startDate: string }
@@ -171,6 +280,7 @@ export async function planCalendarSync(
   }
 
   const toDelete: Array<{ googleEventId: string; summary: string; startDate: string }> = [];
+  const scheduledDeleteIds = new Set<string>();
   for (const [occKey, existing] of existingMap.entries()) {
     if (!desiredKeys.has(occKey)) {
       toDelete.push({
@@ -178,6 +288,47 @@ export async function planCalendarSync(
         summary: existing.summary,
         startDate: existing.startDate,
       });
+      scheduledDeleteIds.add(existing.id);
+    }
+  }
+
+  // If this list includes events imported directly from this Google Calendar (without hebrewListId tags yet),
+  // look up those exact legacy Google event IDs so they get replaced cleanly instead of duplicated.
+  if (legacyGoogleIds.size > 0) {
+    const existingTaggedIds = new Set(Array.from(existingMap.values()).map((x) => x.id));
+    const unresolvedIds = Array.from(legacyGoogleIds).filter(
+      (gid) => !existingTaggedIds.has(gid) && !scheduledDeleteIds.has(gid)
+    );
+    if (unresolvedIds.length > 0) {
+      let scanToken: string | undefined;
+      let pages = 0;
+      const unresolvedSet = new Set(unresolvedIds);
+      do {
+        const params = new URLSearchParams({
+          maxResults: '250',
+          singleEvents: 'false',
+        });
+        if (scanToken) params.set('pageToken', scanToken);
+        const res = await fetch(
+          `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (!res.ok) break;
+        const data = await res.json();
+        for (const ev of data.items || []) {
+          if (ev.status === 'cancelled') continue;
+          if (unresolvedSet.has(ev.id) && !scheduledDeleteIds.has(ev.id)) {
+            toDelete.push({
+              googleEventId: ev.id,
+              summary: `${ev.summary || 'אירוע מקורי'} (יוחלף בגרסה עברית)`,
+              startDate: ev.start?.date || ev.start?.dateTime || '',
+            });
+            scheduledDeleteIds.add(ev.id);
+          }
+        }
+        scanToken = data.nextPageToken;
+        pages++;
+      } while (scanToken && scheduledDeleteIds.size < existingMap.size + unresolvedSet.size && pages < 12);
     }
   }
 
