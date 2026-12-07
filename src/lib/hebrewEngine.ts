@@ -3,6 +3,7 @@ import { Sedra } from '@hebcal/core';
 import {
   AdarPreference,
   ComputedOccurrence,
+  DEFAULT_TEMPLATES,
   EVENT_TYPE_LABELS,
   EventListDoc,
   EventType,
@@ -353,7 +354,7 @@ function selectTemplateForOccurrence(
       return { pair: list.templates.barMitzvah, milestone: 'barMitzvah' };
     }
   }
-  return { pair: list.templates[event.eventType], milestone: null };
+  return { pair: list.templates[event.eventType] || DEFAULT_TEMPLATES[event.eventType] || DEFAULT_TEMPLATES.birthday, milestone: null };
 }
 
 export function computeOccurrencesForEvent(
