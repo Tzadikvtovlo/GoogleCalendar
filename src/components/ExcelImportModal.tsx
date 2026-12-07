@@ -34,11 +34,25 @@ import {
   parseExcelFile,
 } from '../lib/excelParser';
 
+export type SheetDestinationMode = 'current' | 'shared_new' | 'separate';
+
+export interface ExcelImportBatch {
+  targetMode: 'current' | 'new';
+  newListName?: string;
+  toAdd: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>[];
+  toUpdate: Array<{
+    eventId: string;
+    data: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>;
+  }>;
+}
+
 interface SheetImportConfig {
   mappings: Record<string, ExcelColumnField>;
   defaultEventType: EventType;
   defaultAdarPref: AdarPreference;
   defaultAfterSunset: boolean;
+  destinationMode: SheetDestinationMode;
+  separateListName: string;
 }
 
 type WizardPhase = 'upload' | 'sheets' | 'map' | 'preview';
@@ -48,13 +62,7 @@ interface ExcelImportModalProps {
   list: EventListDoc;
   existingEvents: HebrewEventDoc[];
   onClose: () => void;
-  onImport: (
-    toAdd: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>[],
-    toUpdate: Array<{
-      eventId: string;
-      data: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>;
-    }>
-  ) => Promise<void>;
+  onImport: (batches: ExcelImportBatch[]) => Promise<void>;
 }
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
@@ -69,6 +77,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const [selectedSheets, setSelectedSheets] = useState<string[]>([]);
   const [mappingIndex, setMappingIndex] = useState<number>(0);
   const [sheetConfigs, setSheetConfigs] = useState<Record<string, SheetImportConfig>>({});
+  const [sharedNewListName, setSharedNewListName] = useState<string>('');
   const [googleSheetUrl, setGoogleSheetUrl] = useState<string>('');
   const [duplicateMode, setDuplicateMode] = useState<'update' | 'add' | 'skip'>('update');
   const [isParsing, setIsParsing] = useState(false);
@@ -101,8 +110,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           adarPreference: cfg.defaultAdarPref,
           afterSunset: cfg.defaultAfterSunset,
         },
-        existingEvents,
-        sheetObj.displayName || sKey
+        cfg.destinationMode === 'current' ? existingEvents : [],
+        sheetObj.displayName || sKey,
+        sKey
       );
       combined.push(...rows);
     }
@@ -125,6 +135,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     setSelectedSheets([]);
     setMappingIndex(0);
     setSheetConfigs({});
+    setSharedNewListName('');
     setGoogleSheetUrl('');
     setError('');
     onClose();
@@ -139,6 +150,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       return;
     }
 
+    const baseFileTitle = parsed.fileName.replace(/\.[^.]+$/, '').trim() || 'ייבוא מאקסל';
     const initialConfigs: Record<string, SheetImportConfig> = {};
     for (const key of validKeys) {
       const sheetObj = parsed.sheets[key];
@@ -148,11 +160,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         defaultEventType: guessEventTypeFromSheetName(hintName),
         defaultAdarPref: list.defaultAdarPreference,
         defaultAfterSunset: false,
+        destinationMode: 'current',
+        separateListName: (sheetObj.displayName || key).slice(0, 100),
       };
     }
 
     setWorkbook(parsed);
     setSheetConfigs(initialConfigs);
+    setSharedNewListName(baseFileTitle.slice(0, 100));
     setSelectedSheets(validKeys);
     setMappingIndex(0);
     setPhase(validKeys.length > 1 ? 'sheets' : 'map');
@@ -210,6 +225,20 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     }));
   };
 
+  const applyDestinationToAll = (mode: SheetDestinationMode) => {
+    setSheetConfigs((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(next)) {
+        next[key] = { ...next[key], destinationMode: mode };
+      }
+      return next;
+    });
+  };
+
+  const hasSharedNewDestination = selectedSheets.some(
+    (sKey) => sheetConfigs[sKey]?.destinationMode === 'shared_new'
+  );
+
   const handleConfirmImport = async () => {
     const validRows = previewRows.filter((r) => r.valid);
     if (validRows.length === 0) return;
@@ -223,16 +252,28 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         existingByKey.set(key, ev);
       }
 
-      const toAdd: Omit<
-        HebrewEventDoc,
-        'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
-      >[] = [];
-      const toUpdate: Array<{
-        eventId: string;
-        data: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>;
-      }> = [];
+      const batchesByDest = new Map<string, ExcelImportBatch>();
+      const getOrCreateBatch = (
+        destKey: string,
+        targetMode: 'current' | 'new',
+        newListName?: string
+      ): ExcelImportBatch => {
+        const found = batchesByDest.get(destKey);
+        if (found) return found;
+        const created: ExcelImportBatch = {
+          targetMode,
+          newListName,
+          toAdd: [],
+          toUpdate: [],
+        };
+        batchesByDest.set(destKey, created);
+        return created;
+      };
 
       for (const r of validRows) {
+        const sKey = r.sheetKey || '';
+        const cfg = sKey ? sheetConfigs[sKey] : undefined;
+        const destMode: SheetDestinationMode = cfg?.destinationMode || 'current';
         const payload = {
           firstName: r.firstName,
           lastName: r.lastName,
@@ -247,23 +288,43 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           hebMonth: r.hebMonth,
           hebYear: r.hebYear,
           adarPreference: r.adarPreference,
-          enableMilestones: true,
+          enableMilestones: r.eventType === 'birthday',
           notes: r.notes,
         };
 
-        const key = `${r.firstName.trim().toLowerCase()}|${r.lastName.trim().toLowerCase()}|${r.eventType}`;
-        const existingMatch = existingByKey.get(key);
-
-        if (existingMatch && duplicateMode === 'update') {
-          toUpdate.push({ eventId: existingMatch.id, data: payload });
-        } else if (existingMatch && duplicateMode === 'skip') {
-          continue;
+        if (destMode === 'separate') {
+          const listTitle =
+            (cfg?.separateListName || r.sheetName || sKey || 'טבלה מיובאת').trim().slice(0, 100);
+          const batch = getOrCreateBatch(`separate::${sKey}`, 'new', listTitle);
+          batch.toAdd.push(payload);
+        } else if (destMode === 'shared_new') {
+          const listTitle = (sharedNewListName.trim() || 'ייבוא מאקסל').slice(0, 100);
+          const batch = getOrCreateBatch('shared_new', 'new', listTitle);
+          batch.toAdd.push(payload);
         } else {
-          toAdd.push(payload);
+          const batch = getOrCreateBatch('current', 'current');
+          const key = `${r.firstName.trim().toLowerCase()}|${r.lastName.trim().toLowerCase()}|${r.eventType}`;
+          const existingMatch = existingByKey.get(key);
+
+          if (existingMatch && duplicateMode === 'update') {
+            batch.toUpdate.push({ eventId: existingMatch.id, data: payload });
+          } else if (existingMatch && duplicateMode === 'skip') {
+            continue;
+          } else {
+            batch.toAdd.push(payload);
+          }
         }
       }
 
-      await onImport(toAdd, toUpdate);
+      const batches = Array.from(batchesByDest.values()).filter(
+        (b) => b.toAdd.length > 0 || b.toUpdate.length > 0
+      );
+      if (batches.length === 0) {
+        resetAndClose();
+        return;
+      }
+
+      await onImport(batches);
       resetAndClose();
     } catch (err: any) {
       setError(err?.message || 'שגיאה בייבוא הרשומות');
@@ -447,10 +508,61 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 </div>
               </div>
 
+              {/* Destination choice across sheets/tables */}
+              {selectedSheets.length > 0 && (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      יעד השמירה לטבלאות שנבחרו (ניתן גם לבחור יעד שונה לכל טבלה למטה):
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => applyDestinationToAll('current')}
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                      >
+                        כולן לרשימה הנוכחית (&quot;{list.name}&quot;)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyDestinationToAll('shared_new')}
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                      >
+                        כולן לרשימה חדשה אחת
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyDestinationToAll('separate')}
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                      >
+                        רשימה נפרדת לכל טבלה
+                      </button>
+                    </div>
+                  </div>
+
+                  {hasSharedNewDestination && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                      <label className="text-xs text-slate-600 dark:text-slate-300 shrink-0">
+                        שם הרשימה החדשה המשותפת:
+                      </label>
+                      <input
+                        type="text"
+                        value={sharedNewListName}
+                        onChange={(e) => setSharedNewListName(e.target.value)}
+                        maxLength={100}
+                        placeholder="לדוגמה: ייבוא משפחה"
+                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {nonEmptySheetNames.map((key) => {
                   const sheetObj = workbook.sheets[key];
                   const isChecked = selectedSheets.includes(key);
+                  const cfg = sheetConfigs[key];
                   const sourceTag =
                     sheetObj.tableSource === 'excel-table'
                       ? 'טבלה מוגדרת באקסל'
@@ -459,36 +571,81 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       : 'גיליון';
 
                   return (
-                    <label
+                    <div
                       key={key}
-                      className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
+                      className={`flex flex-col gap-2.5 p-4 rounded-xl border transition-colors ${
                         isChecked
                           ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/30'
                           : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleSheetSelection(key)}
-                        className="mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
-                      />
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
-                            <Table2 size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
-                            <span className="truncate">{sheetObj.displayName || key}</span>
-                          </span>
-                          <span className="text-xs font-mono-num text-blue-700 dark:text-blue-400 shrink-0">
-                            {sheetObj.rows.length} שורות
-                          </span>
+                      <label className="flex items-start gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSheetSelection(key)}
+                          className="mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                              <Table2 size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
+                              <span className="truncate">{sheetObj.displayName || key}</span>
+                            </span>
+                            <span className="text-xs font-mono-num text-blue-700 dark:text-blue-400 shrink-0">
+                              {sheetObj.rows.length} שורות
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {sourceTag} · טורים: {sheetObj.headers.slice(0, 4).join(' · ')}
+                            {sheetObj.headers.length > 4 ? ' ...' : ''}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {sourceTag} · טורים: {sheetObj.headers.slice(0, 4).join(' · ')}
-                          {sheetObj.headers.length > 4 ? ' ...' : ''}
+                      </label>
+
+                      {isChecked && cfg && (
+                        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                              יעד:
+                            </span>
+                            <select
+                              value={cfg.destinationMode}
+                              onChange={(e) =>
+                                setSheetConfigs((prev) => ({
+                                  ...prev,
+                                  [key]: {
+                                    ...prev[key],
+                                    destinationMode: e.target.value as SheetDestinationMode,
+                                  },
+                                }))
+                              }
+                              className="flex-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                            >
+                              <option value="current">רשימה נוכחית (&quot;{list.name}&quot;)</option>
+                              <option value="shared_new">רשימה חדשה משותפת</option>
+                              <option value="separate">רשימה נפרדת משלה</option>
+                            </select>
+                          </div>
+
+                          {cfg.destinationMode === 'separate' && (
+                            <input
+                              type="text"
+                              value={cfg.separateListName}
+                              onChange={(e) =>
+                                setSheetConfigs((prev) => ({
+                                  ...prev,
+                                  [key]: { ...prev[key], separateListName: e.target.value },
+                                }))
+                              }
+                              maxLength={100}
+                              placeholder="שם הרשימה החדשה"
+                              className="w-full px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                            />
+                          )}
                         </div>
-                      </div>
-                    </label>
+                      )}
+                    </div>
                   );
                 })}
               </div>

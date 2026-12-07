@@ -8,7 +8,7 @@ import {
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
-import { Firestore, doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { Firestore, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const isFirebaseConfigured = Boolean(
@@ -38,6 +38,102 @@ loginProvider.addScope('profile');
 
 // Strict in-memory caching only for Calendar OAuth access token
 let cachedAccessToken: string | null = null;
+let cachedTokenExpiresAt = 0;
+
+interface GisTokenResponse {
+  access_token?: string;
+  expires_in?: number | string;
+  error?: string;
+  error_description?: string;
+}
+
+interface GisError {
+  type?: string;
+  message?: string;
+}
+
+interface GisTokenClient {
+  requestAccessToken: (overrideConfig?: { prompt?: string; hint?: string }) => void;
+}
+
+interface GoogleIdentityGlobal {
+  accounts?: {
+    oauth2?: {
+      initTokenClient: (config: {
+        client_id: string;
+        scope: string;
+        hint?: string;
+        prompt?: string;
+        callback: (response: GisTokenResponse) => void;
+        error_callback?: (err: GisError) => void;
+      }) => GisTokenClient;
+    };
+  };
+}
+
+let gsiLoadPromise: Promise<void> | null = null;
+
+function loadGsiScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Google Identity Services requires a browser'));
+  }
+  const existingGoogle = (window as unknown as { google?: GoogleIdentityGlobal }).google;
+  if (existingGoogle?.accounts?.oauth2?.initTokenClient) {
+    return Promise.resolve();
+  }
+  if (gsiLoadPromise) {
+    return gsiLoadPromise;
+  }
+
+  gsiLoadPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src^="https://accounts.google.com/gsi/client"]'
+    );
+    if (existingScript) {
+      const checkReady = () => {
+        const g = (window as unknown as { google?: GoogleIdentityGlobal }).google;
+        if (g?.accounts?.oauth2?.initTokenClient) {
+          resolve();
+          return true;
+        }
+        return false;
+      };
+      if (checkReady()) return;
+      existingScript.addEventListener('load', () => {
+        if (!checkReady()) {
+          gsiLoadPromise = null;
+          reject(new Error('טעינת שירות ההרשאה של Google נכשלה'));
+        }
+      });
+      existingScript.addEventListener('error', () => {
+        gsiLoadPromise = null;
+        reject(new Error('לא ניתן לטעון את ספריית ההזדהות של Google'));
+      });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      const g = (window as unknown as { google?: GoogleIdentityGlobal }).google;
+      if (g?.accounts?.oauth2?.initTokenClient) {
+        resolve();
+      } else {
+        gsiLoadPromise = null;
+        reject(new Error('ספריית Google OAuth לא נטענה כראוי'));
+      }
+    };
+    script.onerror = () => {
+      gsiLoadPromise = null;
+      reject(new Error('לא ניתן להתחבר לשירות ההזדהות של Google (accounts.google.com)'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return gsiLoadPromise;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -91,18 +187,6 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
-  if (!isFirebaseConfigured || !db) return;
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration (client is offline).');
-    }
-  }
-}
-void testConnection();
-
 export function initAuthListener(
   onUserChange: (user: User | null, accessToken: string | null) => void
 ) {
@@ -113,9 +197,10 @@ export function initAuthListener(
   return onAuthStateChanged(auth, (user) => {
     if (!user) {
       cachedAccessToken = null;
+      cachedTokenExpiresAt = 0;
       onUserChange(null, null);
     } else {
-      onUserChange(user, cachedAccessToken);
+      onUserChange(user, getAccessToken());
     }
   });
 }
@@ -132,41 +217,84 @@ export async function signInWithGoogle(): Promise<{
   const result = await signInWithPopup(auth, loginProvider);
   return {
     user: result.user,
-    accessToken: null,
+    accessToken: getAccessToken(),
   };
 }
 
 export async function authorizeCalendarToken(): Promise<string> {
-  if (!isFirebaseConfigured || !auth) {
+  if (!isFirebaseConfigured) {
     throw new Error('חיבור Firebase טרם הוגדר בפרויקט זה.');
   }
-  const calendarProvider = new GoogleAuthProvider();
-  for (const scope of CALENDAR_SCOPES) {
-    calendarProvider.addScope(scope);
+  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+  if (!clientId) {
+    throw new Error('מזהה OAuth Client חסר בהגדרות המערכת.');
   }
-  const customParams: Record<string, string> = {
-    prompt: 'consent',
-  };
-  if (auth.currentUser?.email) {
-    customParams.login_hint = auth.currentUser.email;
-  }
-  calendarProvider.setCustomParameters(customParams);
 
-  const result = await signInWithPopup(auth, calendarProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  if (!credential?.accessToken) {
-    throw new Error('לא התקבל אישור גישה ליומן גוגל');
+  await loadGsiScript();
+  const g = (window as unknown as { google?: GoogleIdentityGlobal }).google;
+  const initTokenClient = g?.accounts?.oauth2?.initTokenClient;
+  if (!initTokenClient) {
+    throw new Error('לא ניתן לאתחל את חלון הרשאת Google Calendar.');
   }
-  cachedAccessToken = credential.accessToken;
-  return cachedAccessToken;
+
+  const userEmail = auth?.currentUser?.email || undefined;
+
+  return await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const client = initTokenClient({
+      client_id: clientId,
+      scope: CALENDAR_SCOPES.join(' '),
+      hint: userEmail,
+      prompt: 'consent',
+      callback: (resp) => {
+        if (settled) return;
+        settled = true;
+        if (resp.error) {
+          reject(new Error(resp.error_description || resp.error));
+          return;
+        }
+        if (!resp.access_token) {
+          reject(new Error('לא התקבל אישור גישה ליומן גוגל'));
+          return;
+        }
+        const ttlSec = Math.max(60, Number(resp.expires_in || 3600) - 60);
+        cachedAccessToken = resp.access_token;
+        cachedTokenExpiresAt = Date.now() + ttlSec * 1000;
+        resolve(resp.access_token);
+      },
+      error_callback: (err) => {
+        if (settled) return;
+        settled = true;
+        const t = String(err?.type || '');
+        if (t === 'popup_failed_to_open') {
+          reject(new Error('popup-blocked: הדפדפן חסם את החלון הקופץ של Google.'));
+        } else if (t === 'popup_closed') {
+          reject(new Error('popup-closed-by-user: חלון ההרשאה נסגר לפני השלמת האישור.'));
+        } else {
+          reject(new Error(err?.message || t || 'שגיאה בקבלת הרשאה ליומן גוגל'));
+        }
+      },
+    });
+
+    client.requestAccessToken({
+      prompt: 'consent',
+      ...(userEmail ? { hint: userEmail } : {}),
+    });
+  });
 }
 
 export function getAccessToken(): string | null {
-  return cachedAccessToken;
+  if (cachedAccessToken && Date.now() < cachedTokenExpiresAt) {
+    return cachedAccessToken;
+  }
+  cachedAccessToken = null;
+  cachedTokenExpiresAt = 0;
+  return null;
 }
 
 export async function logoutUser(): Promise<void> {
   cachedAccessToken = null;
+  cachedTokenExpiresAt = 0;
   if (auth) {
     await signOut(auth);
   }

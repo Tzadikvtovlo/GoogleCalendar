@@ -47,10 +47,11 @@ service cloud.firestore {
     function isValidTemplates(templates) {
       return templates is map
         && templates.keys().hasAll(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
-        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
+        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified', 'chalakah', 'batMitzvah', 'barMitzvah'])
         && isValidTemplatePair(templates.birthday)
         && isValidTemplatePair(templates.anniversary)
         && isValidTemplatePair(templates.yahrzeit)
+        && (!templates.keys().hasAny(['unspecified']) || isValidTemplatePair(templates.unspecified))
         && isValidTemplatePair(templates.chalakah)
         && isValidTemplatePair(templates.batMitzvah)
         && isValidTemplatePair(templates.barMitzvah);
@@ -123,9 +124,10 @@ service cloud.firestore {
         ])
         && data.listId is string && data.listId.size() <= 128 && data.listId == listId
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
-        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80
+        && data.firstName is string && data.firstName.size() <= 80
         && data.lastName is string && data.lastName.size() <= 80
-        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit')
+        && (data.firstName.size() >= 1 || data.lastName.size() >= 1)
+        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit' || data.eventType == 'unspecified')
         && data.gender is string && data.gender.size() <= 16 && (data.gender == 'male' || data.gender == 'female' || data.gender == 'unspecified')
         && data.sourceCalendar is string && data.sourceCalendar.size() <= 16 && (data.sourceCalendar == 'gregorian' || data.sourceCalendar == 'hebrew')
         && data.gregYear is int && (data.gregYear == 0 || (data.gregYear >= 1800 && data.gregYear <= 2200))
@@ -183,9 +185,10 @@ service cloud.firestore {
         && isValidShareId(data.shareId) && data.shareId == shareId
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
         && data.isPublic is bool
-        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80
+        && data.firstName is string && data.firstName.size() <= 80
         && data.lastName is string && data.lastName.size() <= 80
-        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit')
+        && (data.firstName.size() >= 1 || data.lastName.size() >= 1)
+        && data.eventType is string && data.eventType.size() <= 20 && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit' || data.eventType == 'unspecified')
         && data.gender is string && data.gender.size() <= 16 && (data.gender == 'male' || data.gender == 'female' || data.gender == 'unspecified')
         && data.sourceCalendar is string && data.sourceCalendar.size() <= 16 && (data.sourceCalendar == 'gregorian' || data.sourceCalendar == 'hebrew')
         && data.gregYear is int && (data.gregYear == 0 || (data.gregYear >= 1800 && data.gregYear <= 2200))

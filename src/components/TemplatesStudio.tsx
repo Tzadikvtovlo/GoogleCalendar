@@ -129,38 +129,67 @@ const TEMPLATE_SECTIONS: Array<{
       'הערות': 'תהא נשמתו צרורה בצרור החיים',
     },
   },
+  {
+    key: 'unspecified',
+    label: 'לא מוגדר (אירוע כללי / פגישה)',
+    subtitle: 'חל על אירועים שסווגו כ"לא מוגדר"',
+    sampleVars: {
+      'שם פרטי': 'פגישת צוות',
+      'שם משפחה': '',
+      'שם מלא': 'פגישת צוות',
+      'שנה': '',
+      'גיל': '',
+      'גיל_באותיות': '',
+      'תאריך_עברי': 'כ״ב באייר תשפ״ז',
+      'תאריך_מקור': 'כ״ב באייר תשפ״ז',
+      'פרשה': 'בהר',
+      'סוג_אירוע': 'לא מוגדר',
+      'הערות': 'במשרד המרכזי',
+    },
+  },
 ];
 
 export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
   list,
   onSaveTemplates,
 }) => {
-  const [templates, setTemplates] = useState<EventTemplates>(list.templates);
+  const [templates, setTemplates] = useState<EventTemplates>({
+    ...DEFAULT_TEMPLATES,
+    ...list.templates,
+  });
   const [activeKey, setActiveKey] = useState<TemplateKey>('birthday');
   const [focusedField, setFocusedField] = useState<'title' | 'description'>('description');
   const [isSaving, setIsSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
   useEffect(() => {
-    setTemplates(list.templates);
+    setTemplates({ ...DEFAULT_TEMPLATES, ...list.templates });
   }, [list.id, list.templates]);
 
   const currentSection =
     TEMPLATE_SECTIONS.find((s) => s.key === activeKey) || TEMPLATE_SECTIONS[0];
-  const currentPair = templates[activeKey];
+  const currentPair =
+    templates[activeKey] ||
+    DEFAULT_TEMPLATES[activeKey] ||
+    DEFAULT_TEMPLATES.birthday;
 
   const handleInsertToken = (token: string) => {
-    setTemplates((prev) => ({
-      ...prev,
-      [activeKey]: {
-        ...prev[activeKey],
-        [focusedField]: `${prev[activeKey][focusedField]}${
-          prev[activeKey][focusedField] && !prev[activeKey][focusedField].endsWith(' ')
-            ? ' '
-            : ''
-        }${token}`,
-      },
-    }));
+    setTemplates((prev) => {
+      const base =
+        prev[activeKey] ||
+        DEFAULT_TEMPLATES[activeKey] ||
+        DEFAULT_TEMPLATES.birthday;
+      const curVal = base[focusedField] || '';
+      return {
+        ...prev,
+        [activeKey]: {
+          ...base,
+          [focusedField]: `${curVal}${
+            curVal && !curVal.endsWith(' ') ? ' ' : ''
+          }${token}`,
+        },
+      };
+    });
   };
 
   const handleSave = async () => {
@@ -272,7 +301,10 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                 onChange={(e) =>
                   setTemplates((prev) => ({
                     ...prev,
-                    [activeKey]: { ...prev[activeKey], title: e.target.value },
+                    [activeKey]: {
+                      ...(prev[activeKey] || currentPair),
+                      title: e.target.value,
+                    },
                   }))
                 }
                 className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
@@ -292,7 +324,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                   setTemplates((prev) => ({
                     ...prev,
                     [activeKey]: {
-                      ...prev[activeKey],
+                      ...(prev[activeKey] || currentPair),
                       description: e.target.value,
                     },
                   }))

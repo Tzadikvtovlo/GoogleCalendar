@@ -1,17 +1,4 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   AdarPreference,
   DEFAULT_TEMPLATES,
@@ -21,7 +8,48 @@ import {
   MilestoneSettings,
   UserProfileDoc,
 } from '../types/calendar';
-import { OperationType, auth, db, handleFirestoreError } from './firebase';
+import { OperationType, auth, handleFirestoreError } from './firebase';
+
+const PROJECT_ID = firebaseConfig.projectId;
+const DATABASE_ID = firebaseConfig.firestoreDatabaseId || '(default)';
+const DOC_PREFIX = `projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
+const REST_BASE = `https://firestore.googleapis.com/v1/${DOC_PREFIX}`;
+const REQUEST_TIMEOUT_MS = 15000;
+
+type FirestoreRestValue =
+  | { nullValue: null }
+  | { booleanValue: boolean }
+  | { integerValue: string }
+  | { doubleValue: number }
+  | { timestampValue: string }
+  | { stringValue: string }
+  | { arrayValue: { values?: FirestoreRestValue[] } }
+  | { mapValue: { fields?: Record<string, FirestoreRestValue> } };
+
+interface FirestoreRestDoc {
+  name: string;
+  fields?: Record<string, FirestoreRestValue>;
+  createTime?: string;
+  updateTime?: string;
+}
+
+interface FirestoreWriteOp {
+  update?: {
+    name: string;
+    fields: Record<string, FirestoreRestValue>;
+  };
+  updateMask?: {
+    fieldPaths: string[];
+  };
+  currentDocument?: {
+    exists: boolean;
+  };
+  updateTransforms?: Array<{
+    fieldPath: string;
+    setToServerValue: 'REQUEST_TIME';
+  }>;
+  delete?: string;
+}
 
 function randomAlphanumeric(length: number): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -42,18 +70,313 @@ export function generateShareToken(): string {
   return `sh_${randomAlphanumeric(24)}`;
 }
 
+function encodeValue(val: unknown): FirestoreRestValue {
+  if (val === null || val === undefined) {
+    return { nullValue: null };
+  }
+  if (typeof val === 'boolean') {
+    return { booleanValue: val };
+  }
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return { integerValue: '0' };
+    if (Number.isInteger(val)) {
+      return { integerValue: String(val) };
+    }
+    return { doubleValue: val };
+  }
+  if (typeof val === 'string') {
+    return { stringValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => encodeValue(item)) } };
+  }
+  if (typeof val === 'object') {
+    return { mapValue: { fields: encodeFields(val as Record<string, unknown>) } };
+  }
+  return { stringValue: String(val) };
+}
+
+function encodeFields(obj: Record<string, unknown>): Record<string, FirestoreRestValue> {
+  const out: Record<string, FirestoreRestValue> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue;
+    out[k] = encodeValue(v);
+  }
+  return out;
+}
+
+function decodeValue(val: FirestoreRestValue | undefined): unknown {
+  if (!val) return undefined;
+  if ('nullValue' in val) return null;
+  if ('booleanValue' in val) return val.booleanValue;
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('timestampValue' in val) return val.timestampValue;
+  if ('stringValue' in val) return val.stringValue;
+  if ('arrayValue' in val) {
+    return (val.arrayValue.values || []).map((item) => decodeValue(item));
+  }
+  if ('mapValue' in val) {
+    const out: Record<string, unknown> = {};
+    const fields = val.mapValue.fields || {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = decodeValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function decodeDocument<T>(docObj: FirestoreRestDoc): T & { id: string } {
+  const out: Record<string, unknown> = {};
+  const fields = docObj.fields || {};
+  for (const [k, v] of Object.entries(fields)) {
+    out[k] = decodeValue(v);
+  }
+  const id = docObj.name.split('/').pop() || '';
+  return {
+    ...(out as T),
+    id,
+  };
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('הבקשה לשרת הנתונים ארכה זמן רב מדי. אנא נסו שוב.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function getAuthHeaders(requireAuth: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const currentUser = auth?.currentUser;
+  if (currentUser) {
+    const token = await currentUser.getIdToken();
+    headers.Authorization = `Bearer ${token}`;
+  } else if (requireAuth) {
+    throw new Error('נדרשת התחברות למערכת');
+  }
+  return headers;
+}
+
+function encodeDocPath(path: string): string {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+async function extractErrorMessage(res: Response): Promise<string> {
+  const text = await res.text();
+  try {
+    const parsed = JSON.parse(text) as { error?: { message?: string; status?: string } };
+    if (parsed?.error?.message) {
+      return `${parsed.error.status || res.status}: ${parsed.error.message}`;
+    }
+  } catch {
+    // ignore JSON parse failure
+  }
+  return `HTTP ${res.status}: ${text || res.statusText}`;
+}
+
+async function restGetDoc<T>(docPath: string, requireAuth: boolean): Promise<(T & { id: string }) | null> {
+  const headers = await getAuthHeaders(requireAuth);
+  const res = await fetchWithTimeout(`${REST_BASE}/${encodeDocPath(docPath)}`, {
+    method: 'GET',
+    headers,
+  });
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res));
+  }
+  const docObj = (await res.json()) as FirestoreRestDoc;
+  return decodeDocument<T>(docObj);
+}
+
+interface QueryFilter {
+  field: string;
+  value: string | boolean | number;
+}
+
+async function restRunQuery<T>(
+  parentSubpath: string,
+  collectionId: string,
+  filters: QueryFilter[],
+  requireAuth: boolean
+): Promise<Array<T & { id: string }>> {
+  const headers = await getAuthHeaders(requireAuth);
+  const encodedParent = parentSubpath ? `/${encodeDocPath(parentSubpath)}` : '';
+  const url = `${REST_BASE}${encodedParent}:runQuery`;
+
+  const fieldFilters = filters.map((f) => ({
+    fieldFilter: {
+      field: { fieldPath: f.field },
+      op: 'EQUAL',
+      value: encodeValue(f.value),
+    },
+  }));
+
+  const structuredQuery: Record<string, unknown> = {
+    from: [{ collectionId }],
+  };
+
+  if (fieldFilters.length === 1) {
+    structuredQuery.where = fieldFilters[0];
+  } else if (fieldFilters.length > 1) {
+    structuredQuery.where = {
+      compositeFilter: {
+        op: 'AND',
+        filters: fieldFilters,
+      },
+    };
+  }
+
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ structuredQuery }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res));
+  }
+
+  const rows = (await res.json()) as Array<{ document?: FirestoreRestDoc }>;
+  const docs: Array<T & { id: string }> = [];
+  for (const row of rows) {
+    if (row.document) {
+      docs.push(decodeDocument<T>(row.document));
+    }
+  }
+  return docs;
+}
+
+async function restCommit(writes: FirestoreWriteOp[], requireAuth: boolean = true): Promise<void> {
+  if (writes.length === 0) return;
+  const headers = await getAuthHeaders(requireAuth);
+  for (let i = 0; i < writes.length; i += 400) {
+    const chunk = writes.slice(i, i + 400);
+    const res = await fetchWithTimeout(`${REST_BASE}:commit`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ writes: chunk }),
+    });
+    if (!res.ok) {
+      throw new Error(await extractErrorMessage(res));
+    }
+  }
+}
+
+function buildCreateWrite(docPath: string, data: Record<string, unknown>): FirestoreWriteOp {
+  return {
+    update: {
+      name: `${DOC_PREFIX}/${docPath}`,
+      fields: encodeFields(data),
+    },
+    currentDocument: { exists: false },
+    updateTransforms: [
+      { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
+      { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+    ],
+  };
+}
+
+function buildUpdateWrite(docPath: string, data: Record<string, unknown>): FirestoreWriteOp {
+  return {
+    update: {
+      name: `${DOC_PREFIX}/${docPath}`,
+      fields: encodeFields(data),
+    },
+    updateMask: {
+      fieldPaths: Object.keys(data),
+    },
+    currentDocument: { exists: true },
+    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+  };
+}
+
+function buildDeleteWrite(docPath: string): FirestoreWriteOp {
+  return {
+    delete: `${DOC_PREFIX}/${docPath}`,
+  };
+}
+
+// ---------- Local Reactive Subscription Hub (over REST) ----------
+
+const listSubscribersByUid = new Map<string, Set<(lists: EventListDoc[]) => void>>();
+const eventSubscribersByKey = new Map<string, Set<(events: HebrewEventDoc[]) => void>>();
+
+async function refreshUserLists(uid: string): Promise<void> {
+  const subs = listSubscribersByUid.get(uid);
+  if (!subs || subs.size === 0) return;
+  try {
+    const items = await restRunQuery<Omit<EventListDoc, 'id'>>(
+      '',
+      'lists',
+      [{ field: 'ownerId', value: uid }],
+      true
+    );
+    items.sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    for (const cb of subs) {
+      cb(items);
+    }
+  } catch (error) {
+    console.error('Failed refreshing user lists:', error);
+  }
+}
+
+async function refreshListEvents(listId: string, uid: string): Promise<void> {
+  const key = `${uid}::${listId}`;
+  const subs = eventSubscribersByKey.get(key);
+  if (!subs || subs.size === 0) return;
+  try {
+    const items = await restRunQuery<Omit<HebrewEventDoc, 'id'>>(
+      `lists/${listId}`,
+      'events',
+      [{ field: 'ownerId', value: uid }],
+      true
+    );
+    for (const cb of subs) {
+      cb(items);
+    }
+  } catch (error) {
+    console.error('Failed refreshing list events:', error);
+  }
+}
+
 function sanitizeTemplates(t: EventTemplates): EventTemplates {
-  const cleanPair = (p: { title: string; description: string }) => ({
-    title: String(p.title || '').slice(0, 200),
-    description: String(p.description || '').slice(0, 1000),
+  const cleanPair = (p?: { title: string; description: string }) => ({
+    title: String(p?.title || '').slice(0, 200),
+    description: String(p?.description || '').slice(0, 1000),
   });
   return {
-    birthday: cleanPair(t.birthday),
-    anniversary: cleanPair(t.anniversary),
-    yahrzeit: cleanPair(t.yahrzeit),
-    chalakah: cleanPair(t.chalakah),
-    batMitzvah: cleanPair(t.batMitzvah),
-    barMitzvah: cleanPair(t.barMitzvah),
+    birthday: cleanPair(t.birthday || DEFAULT_TEMPLATES.birthday),
+    anniversary: cleanPair(t.anniversary || DEFAULT_TEMPLATES.anniversary),
+    yahrzeit: cleanPair(t.yahrzeit || DEFAULT_TEMPLATES.yahrzeit),
+    unspecified: cleanPair(t.unspecified || DEFAULT_TEMPLATES.unspecified),
+    chalakah: cleanPair(t.chalakah || DEFAULT_TEMPLATES.chalakah),
+    batMitzvah: cleanPair(t.batMitzvah || DEFAULT_TEMPLATES.batMitzvah),
+    barMitzvah: cleanPair(t.barMitzvah || DEFAULT_TEMPLATES.barMitzvah),
   };
 }
 
@@ -64,27 +387,18 @@ export async function ensureUserProfile(params: {
 }): Promise<UserProfileDoc> {
   const path = `users/${params.uid}`;
   try {
-    const ref = doc(db, 'users', params.uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const data = snap.data() as UserProfileDoc;
-      return data;
+    const existing = await restGetDoc<UserProfileDoc>(path, true);
+    if (existing) {
+      return existing;
     }
     const payload = {
       uid: params.uid,
       displayName: (params.displayName || 'משתמש').slice(0, 120),
       email: (params.email || '').slice(0, 200),
       theme: 'light' as const,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
     };
-    await setDoc(ref, payload);
-    return {
-      uid: payload.uid,
-      displayName: payload.displayName,
-      email: payload.email,
-      theme: 'light',
-    };
+    await restCommit([buildCreateWrite(path, payload)], true);
+    return payload;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -98,13 +412,16 @@ export async function updateUserTheme(
 ): Promise<void> {
   const path = `users/${uid}`;
   try {
-    const ref = doc(db, 'users', uid);
-    await updateDoc(ref, {
-      displayName: (displayName || 'משתמש').slice(0, 120),
-      email: (email || '').slice(0, 200),
-      theme,
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit(
+      [
+        buildUpdateWrite(path, {
+          displayName: (displayName || 'משתמש').slice(0, 120),
+          email: (email || '').slice(0, 200),
+          theme,
+        }),
+      ],
+      true
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -114,22 +431,39 @@ export function subscribeUserLists(
   uid: string,
   onData: (lists: EventListDoc[]) => void
 ) {
-  const path = 'lists';
-  const q = query(collection(db, 'lists'), where('ownerId', '==', uid));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: EventListDoc[] = snapshot.docs.map((d) => ({
-        ...(d.data() as Omit<EventListDoc, 'id'>),
-        id: d.id,
-      }));
-      items.sort((a, b) => a.name.localeCompare(b.name, 'he'));
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+  let subs = listSubscribersByUid.get(uid);
+  if (!subs) {
+    subs = new Set();
+    listSubscribersByUid.set(uid, subs);
+  }
+  subs.add(onData);
+
+  void refreshUserLists(uid);
+
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void refreshUserLists(uid);
     }
-  );
+  }, 25000);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void refreshUserLists(uid);
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
+
+  return () => {
+    window.clearInterval(pollId);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    const setRef = listSubscribersByUid.get(uid);
+    if (setRef) {
+      setRef.delete(onData);
+      if (setRef.size === 0) {
+        listSubscribersByUid.delete(uid);
+      }
+    }
+  };
 }
 
 export async function createEventList(
@@ -164,10 +498,9 @@ export async function createEventList(
       lastSyncedIso: '',
       shareEnabled: false,
       shareId: '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'lists', listId), payload);
+    await restCommit([buildCreateWrite(path, payload)], true);
+    await refreshUserLists(uid);
     return {
       ...payload,
       id: listId,
@@ -190,15 +523,23 @@ export async function updateListSettings(
 ): Promise<void> {
   const path = `lists/${listId}`;
   try {
-    await updateDoc(doc(db, 'lists', listId), {
-      name: updates.name.trim().slice(0, 100) || 'רשימה',
-      description: updates.description.trim().slice(0, 500),
-      yearsAhead: Math.max(1, Math.min(30, Math.floor(updates.yearsAhead || 10))),
-      defaultAdarPreference: updates.defaultAdarPreference,
-      milestones: updates.milestones,
-      templates: sanitizeTemplates(updates.templates),
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit(
+      [
+        buildUpdateWrite(path, {
+          name: updates.name.trim().slice(0, 100) || 'רשימה',
+          description: updates.description.trim().slice(0, 500),
+          yearsAhead: Math.max(1, Math.min(30, Math.floor(updates.yearsAhead || 10))),
+          defaultAdarPreference: updates.defaultAdarPreference,
+          milestones: updates.milestones,
+          templates: sanitizeTemplates(updates.templates),
+        }),
+      ],
+      true
+    );
+    const uid = auth?.currentUser?.uid;
+    if (uid) {
+      await refreshUserLists(uid);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -212,12 +553,20 @@ export async function updateListCalendarSync(
 ): Promise<void> {
   const path = `lists/${listId}`;
   try {
-    await updateDoc(doc(db, 'lists', listId), {
-      googleCalendarId: googleCalendarId.slice(0, 256),
-      googleCalendarSummary: googleCalendarSummary.slice(0, 150),
-      lastSyncedIso: lastSyncedIso.slice(0, 40),
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit(
+      [
+        buildUpdateWrite(path, {
+          googleCalendarId: googleCalendarId.slice(0, 256),
+          googleCalendarSummary: googleCalendarSummary.slice(0, 150),
+          lastSyncedIso: lastSyncedIso.slice(0, 40),
+        }),
+      ],
+      true
+    );
+    const uid = auth?.currentUser?.uid;
+    if (uid) {
+      await refreshUserLists(uid);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -230,22 +579,18 @@ export async function deleteEventList(listId: string): Promise<void> {
     if (!uid) {
       throw new Error('נדרשת התחברות למחיקת רשימה');
     }
-    const eventsSnap = await getDocs(
-      query(collection(db, 'lists', listId, 'events'), where('ownerId', '==', uid))
+    const existingEvents = await restRunQuery<Omit<HebrewEventDoc, 'id'>>(
+      `lists/${listId}`,
+      'events',
+      [{ field: 'ownerId', value: uid }],
+      true
     );
-    let batch = writeBatch(db);
-    let count = 0;
-    for (const d of eventsSnap.docs) {
-      batch.delete(d.ref);
-      count++;
-      if (count >= 400) {
-        await batch.commit();
-        batch = writeBatch(db);
-        count = 0;
-      }
-    }
-    batch.delete(doc(db, 'lists', listId));
-    await batch.commit();
+    const writes: FirestoreWriteOp[] = existingEvents.map((ev) =>
+      buildDeleteWrite(`lists/${listId}/events/${ev.id}`)
+    );
+    writes.push(buildDeleteWrite(path));
+    await restCommit(writes, true);
+    await refreshUserLists(uid);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -256,32 +601,53 @@ export function subscribeListEvents(
   uid: string,
   onData: (events: HebrewEventDoc[]) => void
 ) {
-  const path = `lists/${listId}/events`;
-  const q = query(
-    collection(db, 'lists', listId, 'events'),
-    where('ownerId', '==', uid)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: HebrewEventDoc[] = snapshot.docs.map((d) => ({
-        ...(d.data() as Omit<HebrewEventDoc, 'id'>),
-        id: d.id,
-      }));
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+  const key = `${uid}::${listId}`;
+  let subs = eventSubscribersByKey.get(key);
+  if (!subs) {
+    subs = new Set();
+    eventSubscribersByKey.set(key, subs);
+  }
+  subs.add(onData);
+
+  void refreshListEvents(listId, uid);
+
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void refreshListEvents(listId, uid);
     }
-  );
+  }, 25000);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void refreshListEvents(listId, uid);
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
+
+  return () => {
+    window.clearInterval(pollId);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    const setRef = eventSubscribersByKey.get(key);
+    if (setRef) {
+      setRef.delete(onData);
+      if (setRef.size === 0) {
+        eventSubscribersByKey.delete(key);
+      }
+    }
+  };
 }
 
-type EventPayloadInput = Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>;
+type EventPayloadInput = Omit<
+  HebrewEventDoc,
+  'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
+>;
 
 function sanitizeEventFields(input: EventPayloadInput) {
+  const cleanFirst = (input.firstName || '').trim().slice(0, 80);
+  const cleanLast = (input.lastName || '').trim().slice(0, 80);
   return {
-    firstName: input.firstName.trim().slice(0, 80) || 'ללא שם',
-    lastName: (input.lastName || '').trim().slice(0, 80),
+    firstName: cleanFirst || (cleanLast ? '' : 'ללא שם'),
+    lastName: cleanLast,
     eventType: input.eventType,
     gender: input.gender || 'unspecified',
     sourceCalendar: input.sourceCalendar,
@@ -306,13 +672,17 @@ export async function addHebrewEvent(
   const eventId = generateId('ev');
   const path = `lists/${listId}/events/${eventId}`;
   try {
-    await setDoc(doc(db, 'lists', listId, 'events', eventId), {
-      listId,
-      ownerId,
-      ...sanitizeEventFields(input),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit(
+      [
+        buildCreateWrite(path, {
+          listId,
+          ownerId,
+          ...sanitizeEventFields(input),
+        }),
+      ],
+      true
+    );
+    await refreshListEvents(listId, ownerId);
     return eventId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -326,10 +696,11 @@ export async function updateHebrewEvent(
 ): Promise<void> {
   const path = `lists/${listId}/events/${eventId}`;
   try {
-    await updateDoc(doc(db, 'lists', listId, 'events', eventId), {
-      ...sanitizeEventFields(input),
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit([buildUpdateWrite(path, sanitizeEventFields(input))], true);
+    const uid = auth?.currentUser?.uid;
+    if (uid) {
+      await refreshListEvents(listId, uid);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -338,7 +709,11 @@ export async function updateHebrewEvent(
 export async function deleteHebrewEvent(listId: string, eventId: string): Promise<void> {
   const path = `lists/${listId}/events/${eventId}`;
   try {
-    await deleteDoc(doc(db, 'lists', listId, 'events', eventId));
+    await restCommit([buildDeleteWrite(path)], true);
+    const uid = auth?.currentUser?.uid;
+    if (uid) {
+      await refreshListEvents(listId, uid);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -352,47 +727,27 @@ export async function bulkImportEvents(
 ): Promise<{ added: number; updated: number }> {
   const path = `lists/${listId}/events`;
   try {
-    // Firestore batch limit is 500 operations; chunk safely at 400
-    const ops: Array<() => void> = [];
-    let batch = writeBatch(db);
-    let countInBatch = 0;
-
-    const commitIfNeeded = async () => {
-      if (countInBatch >= 400) {
-        await batch.commit();
-        batch = writeBatch(db);
-        countInBatch = 0;
-      }
-    };
-
+    const writes: FirestoreWriteOp[] = [];
     for (const item of itemsToAdd) {
       const eventId = generateId('ev');
-      const ref = doc(db, 'lists', listId, 'events', eventId);
-      batch.set(ref, {
-        listId,
-        ownerId,
-        ...sanitizeEventFields(item),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      countInBatch++;
-      await commitIfNeeded();
+      writes.push(
+        buildCreateWrite(`lists/${listId}/events/${eventId}`, {
+          listId,
+          ownerId,
+          ...sanitizeEventFields(item),
+        })
+      );
     }
-
     for (const upd of itemsToUpdate) {
-      const ref = doc(db, 'lists', listId, 'events', upd.eventId);
-      batch.update(ref, {
-        ...sanitizeEventFields(upd.data),
-        updatedAt: serverTimestamp(),
-      });
-      countInBatch++;
-      await commitIfNeeded();
+      writes.push(
+        buildUpdateWrite(
+          `lists/${listId}/events/${upd.eventId}`,
+          sanitizeEventFields(upd.data)
+        )
+      );
     }
-
-    if (countInBatch > 0) {
-      await batch.commit();
-    }
-    void ops;
+    await restCommit(writes, true);
+    await refreshListEvents(listId, ownerId);
     return { added: itemsToAdd.length, updated: itemsToUpdate.length };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -412,109 +767,100 @@ export async function syncSharedListSnapshot(
 
   try {
     // 1. Update private list share flag
-    await updateDoc(doc(db, 'lists', list.id), {
-      shareEnabled: enableShare,
-      shareId,
-      updatedAt: serverTimestamp(),
-    });
+    await restCommit(
+      [
+        buildUpdateWrite(listPath, {
+          shareEnabled: enableShare,
+          shareId,
+        }),
+      ],
+      true
+    );
 
     // 2. Create or update sharedLists/{shareId}
-    const sharedRef = doc(db, 'sharedLists', shareId);
-    let exists = false;
-    try {
-      const existingSnap = await getDoc(sharedRef);
-      exists = existingSnap.exists();
-    } catch {
-      exists = false;
-    }
-
-    if (!exists) {
-      await setDoc(sharedRef, {
-        shareId,
-        ownerId: list.ownerId,
-        listId: list.id,
-        title: list.name.slice(0, 100),
-        description: list.description.slice(0, 500),
-        yearsAhead: list.yearsAhead,
-        defaultAdarPreference: list.defaultAdarPreference,
-        milestones: list.milestones,
-        templates: sanitizeTemplates(list.templates),
-        active: enableShare,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+    const existingShared = await restGetDoc<Record<string, unknown>>(sharedPath, true);
+    if (!existingShared) {
+      await restCommit(
+        [
+          buildCreateWrite(sharedPath, {
+            shareId,
+            ownerId: list.ownerId,
+            listId: list.id,
+            title: list.name.slice(0, 100),
+            description: list.description.slice(0, 500),
+            yearsAhead: list.yearsAhead,
+            defaultAdarPreference: list.defaultAdarPreference,
+            milestones: list.milestones,
+            templates: sanitizeTemplates(list.templates),
+            active: enableShare,
+          }),
+        ],
+        true
+      );
     } else {
-      await updateDoc(sharedRef, {
-        title: list.name.slice(0, 100),
-        description: list.description.slice(0, 500),
-        yearsAhead: list.yearsAhead,
-        defaultAdarPreference: list.defaultAdarPreference,
-        milestones: list.milestones,
-        templates: sanitizeTemplates(list.templates),
-        active: enableShare,
-        updatedAt: serverTimestamp(),
-      });
+      await restCommit(
+        [
+          buildUpdateWrite(sharedPath, {
+            title: list.name.slice(0, 100),
+            description: list.description.slice(0, 500),
+            yearsAhead: list.yearsAhead,
+            defaultAdarPreference: list.defaultAdarPreference,
+            milestones: list.milestones,
+            templates: sanitizeTemplates(list.templates),
+            active: enableShare,
+          }),
+        ],
+        true
+      );
     }
 
     // 3. Sync shared events subcollection when enabled
     if (enableShare) {
-      const existingSharedEvents = await getDocs(
-        query(
-          collection(db, 'sharedLists', shareId, 'events'),
-          where('shareId', '==', shareId),
-          where('isPublic', '==', true)
-        )
+      const existingSharedEvents = await restRunQuery<Record<string, unknown>>(
+        sharedPath,
+        'events',
+        [
+          { field: 'shareId', value: shareId },
+          { field: 'isPublic', value: true },
+        ],
+        true
       );
-      const existingIds = new Set(existingSharedEvents.docs.map((d) => d.id));
+      const existingIds = new Set(existingSharedEvents.map((d) => d.id));
       const currentIds = new Set(events.map((e) => e.id));
 
-      let batch = writeBatch(db);
-      let count = 0;
-
-      for (const d of existingSharedEvents.docs) {
+      const writes: FirestoreWriteOp[] = [];
+      for (const d of existingSharedEvents) {
         if (!currentIds.has(d.id)) {
-          batch.delete(d.ref);
-          count++;
-          if (count >= 400) {
-            await batch.commit();
-            batch = writeBatch(db);
-            count = 0;
-          }
+          writes.push(buildDeleteWrite(`${sharedPath}/events/${d.id}`));
         }
       }
-
       for (const ev of events) {
-        const ref = doc(db, 'sharedLists', shareId, 'events', ev.id);
         const sanitized = sanitizeEventFields(ev);
         if (existingIds.has(ev.id)) {
-          batch.update(ref, {
-            isPublic: true,
-            ...sanitized,
-            updatedAt: serverTimestamp(),
-          });
+          writes.push(
+            buildUpdateWrite(`${sharedPath}/events/${ev.id}`, {
+              isPublic: true,
+              ...sanitized,
+            })
+          );
         } else {
-          batch.set(ref, {
-            shareId,
-            ownerId: list.ownerId,
-            isPublic: true,
-            ...sanitized,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        count++;
-        if (count >= 400) {
-          await batch.commit();
-          batch = writeBatch(db);
-          count = 0;
+          writes.push(
+            buildCreateWrite(`${sharedPath}/events/${ev.id}`, {
+              shareId,
+              ownerId: list.ownerId,
+              isPublic: true,
+              ...sanitized,
+            })
+          );
         }
       }
-
-      if (count > 0) {
-        await batch.commit();
-      }
+      await restCommit(writes, true);
     }
 
+    const uid = auth?.currentUser?.uid;
+    if (uid) {
+      await refreshUserLists(uid);
+    }
     return shareId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `${listPath} / ${sharedPath}`);
@@ -527,17 +873,17 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
 } | null> {
   const path = `sharedLists/${shareId}`;
   try {
-    const snap = await getDoc(doc(db, 'sharedLists', shareId));
-    if (!snap.exists()) return null;
-    const data = snap.data() as any;
-    if (!data.active) return null;
+    const data = await restGetDoc<any>(path, false);
+    if (!data || !data.active) return null;
 
-    const evSnap = await getDocs(
-      query(
-        collection(db, 'sharedLists', shareId, 'events'),
-        where('shareId', '==', shareId),
-        where('isPublic', '==', true)
-      )
+    const evDocs = await restRunQuery<any>(
+      path,
+      'events',
+      [
+        { field: 'shareId', value: shareId },
+        { field: 'isPublic', value: true },
+      ],
+      false
     );
 
     const list: EventListDoc = {
@@ -556,29 +902,26 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
       shareId,
     };
 
-    const events: HebrewEventDoc[] = evSnap.docs.map((d) => {
-      const ed = d.data() as any;
-      return {
-        id: d.id,
-        listId: list.id,
-        ownerId: '',
-        firstName: ed.firstName,
-        lastName: ed.lastName || '',
-        eventType: ed.eventType,
-        gender: ed.gender || 'unspecified',
-        sourceCalendar: ed.sourceCalendar,
-        gregYear: ed.gregYear || 0,
-        gregMonth: ed.gregMonth || 0,
-        gregDay: ed.gregDay || 0,
-        afterSunset: Boolean(ed.afterSunset),
-        hebDay: ed.hebDay,
-        hebMonth: ed.hebMonth,
-        hebYear: ed.hebYear || 0,
-        adarPreference: ed.adarPreference || 'adar_b',
-        enableMilestones: Boolean(ed.enableMilestones),
-        notes: ed.notes || '',
-      };
-    });
+    const events: HebrewEventDoc[] = evDocs.map((ed) => ({
+      id: ed.id,
+      listId: list.id,
+      ownerId: '',
+      firstName: ed.firstName || '',
+      lastName: ed.lastName || '',
+      eventType: ed.eventType,
+      gender: ed.gender || 'unspecified',
+      sourceCalendar: ed.sourceCalendar,
+      gregYear: ed.gregYear || 0,
+      gregMonth: ed.gregMonth || 0,
+      gregDay: ed.gregDay || 0,
+      afterSunset: Boolean(ed.afterSunset),
+      hebDay: ed.hebDay,
+      hebMonth: ed.hebMonth,
+      hebYear: ed.hebYear || 0,
+      adarPreference: ed.adarPreference || 'adar_b',
+      enableMilestones: Boolean(ed.enableMilestones),
+      notes: ed.notes || '',
+    }));
 
     return { list, events };
   } catch (error) {
