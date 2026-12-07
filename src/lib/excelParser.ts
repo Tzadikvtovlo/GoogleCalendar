@@ -45,7 +45,7 @@ export const EXCEL_MAPPING_OPTIONS: ColumnMappingOption[] = [
   { value: 'fullName', label: 'שם מלא (פיצול אוטומטי לפרטי ומשפחה)', group: 'שמות ופרטים' },
   { value: 'firstName', label: 'שם פרטי', group: 'שמות ופרטים' },
   { value: 'lastName', label: 'שם משפחה', group: 'שמות ופרטים' },
-  { value: 'eventType', label: 'סוג אירוע (יום הולדת / נישואין / פטירה)', group: 'שמות ופרטים' },
+  { value: 'eventType', label: 'סוג אירוע (יום הולדת / נישואין / פטירה / לא מוגדר)', group: 'שמות ופרטים' },
   { value: 'gender', label: 'מגדר (זכר / נקבה — לבר/בת מצווה)', group: 'שמות ופרטים' },
   { value: 'notes', label: 'הערות', group: 'שמות ופרטים' },
   { value: 'gregFullDate', label: 'תאריך לועזי מלא (לדוגמה 15/05/1995)', group: 'תאריך לועזי' },
@@ -590,6 +590,18 @@ export function guessEventTypeFromSheetName(sheetName: string): EventType {
   ) {
     return 'anniversary';
   }
+  if (
+    s.includes('לא מוגדר') ||
+    s.includes('כללי') ||
+    s.includes('פגיש') ||
+    s.includes('אחר') ||
+    s.includes('unspecified') ||
+    s.includes('general') ||
+    s.includes('meeting') ||
+    s.includes('other')
+  ) {
+    return 'unspecified';
+  }
   return 'birthday';
 }
 
@@ -606,7 +618,7 @@ export function autoDetectColumnMappings(headers: string[]): Record<string, Exce
       mappings[h] = 'fullName';
     } else if (clean.includes('סוג') || clean.includes('type') || clean.includes('קטגוריה')) {
       mappings[h] = 'eventType';
-    } else if (clean.includes('מגדר') || clean.includes('מין') || clean.includes('gender')) {
+    } else if (clean.includes('מגדר') || clean.includes('מין') || clean.includes('gender') || clean.includes('בן/בת') || clean.includes('בן / בת')) {
       mappings[h] = 'gender';
     } else if (clean.includes('שקיעה') || clean.includes('ערב') || clean.includes('sunset')) {
       mappings[h] = 'afterSunset';
@@ -639,6 +651,7 @@ export function autoDetectColumnMappings(headers: string[]): Record<string, Exce
 }
 
 export interface PreviewImportedRow {
+  sheetKey?: string;
   sheetName?: string;
   rowIndex: number;
   valid: boolean;
@@ -674,6 +687,37 @@ function parseEventTypeVal(raw: unknown, defaultType: EventType): EventType {
   if (s.includes('הולדת') || s.includes('birth')) {
     return 'birthday';
   }
+  if (
+    s.includes('לא מוגדר') ||
+    s.includes('כללי') ||
+    s.includes('פגיש') ||
+    s.includes('אירוע') ||
+    s.includes('אחר') ||
+    s.includes('unspecified') ||
+    s.includes('general') ||
+    s.includes('meeting') ||
+    s.includes('other') ||
+    s === 'none'
+  ) {
+    return 'unspecified';
+  }
+  return defaultType;
+}
+
+function hasGenderToken(text: string, tokens: string[]): boolean {
+  return tokens.some((tok) => {
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\function parseEventTypeVal(raw: unknown, defaultType: EventType): EventType {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s) return defaultType;
+  if (s.includes('פטירה') || s.includes('יארצייט') || s.includes('אזכרה') || s.includes('yahrzeit')) {
+    return 'yahrzeit';
+  }
+  if (s.includes('נישוא') || s.includes('חתונ') || s.includes('anniversary')) {
+    return 'anniversary';
+  }
+  if (s.includes('הולדת') || s.includes('birth')) {
+    return 'birthday';
+  }
   return defaultType;
 }
 
@@ -682,6 +726,39 @@ function parseGenderVal(raw: unknown): Gender {
   if (!s) return 'unspecified';
   if (s === 'ז' || s === 'm' || s.includes('זכר') || s.includes('בן') || s.includes('male')) return 'male';
   if (s === 'נ' || s === 'f' || s.includes('נקבה') || s.includes('בת') || s.includes('female')) return 'female';
+  return 'unspecified';
+}');
+    return new RegExp('(^|[\\s/\\\\-_.,()"\'״׳])' + escaped + '($|[\\s/\\\\-_.,()"\'״׳])', 'i').test(text);
+  });
+}
+
+function parseGenderVal(raw: unknown): Gender {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s) return 'unspecified';
+  if (
+    s === 'נ' ||
+    s === 'f' ||
+    s === 'g' ||
+    s.includes('נקבה') ||
+    s.includes('female') ||
+    s.includes('girl') ||
+    s.includes('בת מצווה') ||
+    hasGenderToken(s, ['בת', 'הבת', 'ילדה', 'נ', 'f'])
+  ) {
+    return 'female';
+  }
+  if (
+    s === 'ז' ||
+    s === 'm' ||
+    s === 'b' ||
+    s.includes('זכר') ||
+    s.includes('boy') ||
+    s.includes('בר מצווה') ||
+    s.includes('חלאקה') ||
+    hasGenderToken(s, ['בן', 'הבן', 'ילד', 'ז', 'm', 'male'])
+  ) {
+    return 'male';
+  }
   return 'unspecified';
 }
 
@@ -709,7 +786,8 @@ export function buildImportPreview(
     afterSunset: boolean;
   },
   existingEvents: HebrewEventDoc[],
-  sheetName?: string
+  sheetName?: string,
+  sheetKey?: string
 ): PreviewImportedRow[] {
   const existingKeys = new Set(
     existingEvents.map(
@@ -815,12 +893,13 @@ export function buildImportPreview(
       }
     }
 
-    if (!firstName) {
+    if (!firstName && !lastName) {
       return {
+        sheetKey,
         sheetName,
         rowIndex: idx + 2,
         valid: false,
-        error: 'חסר שם פרטי או שם מלא',
+        error: 'חסר שם פרטי או שם משפחה',
         firstName: '',
         lastName: '',
         eventType,
@@ -875,6 +954,7 @@ export function buildImportPreview(
         }
       } else {
         return {
+          sheetKey,
           sheetName,
           rowIndex: idx + 2,
           valid: false,
@@ -904,6 +984,7 @@ export function buildImportPreview(
     const isDuplicateExisting = existingKeys.has(dupKey);
 
     return {
+      sheetKey,
       sheetName,
       rowIndex: idx + 2,
       valid: true,
