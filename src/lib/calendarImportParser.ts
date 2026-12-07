@@ -258,25 +258,44 @@ function detectEventType(
   ) {
     return 'anniversary';
   }
-  return 'birthday';
+  if (
+    combined.includes('הולדת') ||
+    combined.includes('יומולדת') ||
+    combined.includes('מומולדת') ||
+    combined.includes('מזל טוב') ||
+    combined.includes('בר מצווה') ||
+    combined.includes('בת מצווה') ||
+    combined.includes('חלאקה') ||
+    combined.includes('לרגל הגיע') ||
+    combined.includes('מלאו לו') ||
+    combined.includes('מלאו לה') ||
+    /\bbirthday\b|\bbday\b|\bhbd\b/i.test(combined)
+  ) {
+    return 'birthday';
+  }
+  return 'unspecified';
 }
 
 function detectGender(summary: string, description: string): Gender {
   const combined = `${summary} ${description}`;
+  const hasStandaloneToken = (tok: string) =>
+    new RegExp(`(^|[\\s/\\-_.,()"'״׳])${tok}($|[\\s/\\-_.,()"'״׳])`, 'i').test(combined);
+  if (
+    combined.includes('בת מצווה') ||
+    combined.includes('לרגל הגיעה') ||
+    combined.includes('מלאו לה') ||
+    (!combined.includes('בת זוג') && (hasStandaloneToken('בת') || hasStandaloneToken('הבת')))
+  ) {
+    return 'female';
+  }
   if (
     combined.includes('בר מצווה') ||
     combined.includes('חלאקה') ||
     combined.includes('לרגל הגיעו') ||
-    combined.includes('מלאו לו')
+    combined.includes('מלאו לו') ||
+    (!combined.includes('בן זוג') && (hasStandaloneToken('בן') || hasStandaloneToken('הבן')))
   ) {
     return 'male';
-  }
-  if (
-    combined.includes('בת מצווה') ||
-    combined.includes('לרגל הגיעה') ||
-    combined.includes('מלאו לה')
-  ) {
-    return 'female';
   }
   return 'unspecified';
 }
@@ -492,7 +511,8 @@ export function parseRawEventsToCandidates(
     const eventType: EventType =
       privEventType === 'birthday' ||
       privEventType === 'anniversary' ||
-      privEventType === 'yahrzeit'
+      privEventType === 'yahrzeit' ||
+      privEventType === 'unspecified'
         ? privEventType
         : detectEventType(rep.summary, rep.description, rep.categories);
 
@@ -502,11 +522,10 @@ export function parseRawEventsToCandidates(
       : options.defaultAfterSunset;
 
     const extractedName = extractNamesFromSummary(rep.summary);
-    const firstName = (priv?.hebrewFirstName || extractedName.firstName || 'ללא שם').slice(
-      0,
-      80
-    );
-    const lastName = (priv?.hebrewLastName ?? extractedName.lastName ?? '').slice(0, 80);
+    const rawFirst = priv?.hebrewFirstName ?? extractedName.firstName ?? '';
+    const rawLast = priv?.hebrewLastName ?? extractedName.lastName ?? '';
+    const firstName = (!rawFirst.trim() && !rawLast.trim() ? 'ללא שם' : rawFirst).slice(0, 80);
+    const lastName = rawLast.slice(0, 80);
 
     let hebDay: number;
     let hebMonth: number;
@@ -640,7 +659,7 @@ export function buildImportPayloadFromCandidates(
   }> = [];
 
   for (const c of candidates) {
-    if (!c.selected || !c.firstName.trim()) continue;
+    if (!c.selected || (!c.firstName.trim() && !c.lastName.trim())) continue;
     const key = `${c.firstName.trim().toLowerCase()}|${c.lastName.trim().toLowerCase()}|${c.eventType}`;
     const existing = existingMap.get(key);
 
