@@ -99,9 +99,15 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   }, [enrichedRows, searchQuery, typeFilter]);
 
   const counts = useMemo(() => {
-    const c = { all: events.length, birthday: 0, anniversary: 0, yahrzeit: 0 };
+    const c: Record<'all' | EventType, number> = {
+      all: events.length,
+      birthday: 0,
+      anniversary: 0,
+      yahrzeit: 0,
+      unspecified: 0,
+    };
     for (const ev of events) {
-      c[ev.eventType]++;
+      c[ev.eventType] = (c[ev.eventType] || 0) + 1;
     }
     return c;
   }, [events]);
@@ -249,6 +255,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                 { key: 'birthday', label: `ימי הולדת (${counts.birthday})` },
                 { key: 'anniversary', label: `נישואין (${counts.anniversary})` },
                 { key: 'yahrzeit', label: `יארצייט (${counts.yahrzeit})` },
+                { key: 'unspecified', label: `לא מוגדר (${counts.unspecified})` },
               ] as const
             ).map((tab) => (
               <button
@@ -388,7 +395,9 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         ? 'text-blue-700 dark:text-blue-400'
                         : event.eventType === 'anniversary'
                         ? 'text-amber-700 dark:text-amber-400'
-                        : 'text-indigo-700 dark:text-indigo-400';
+                        : event.eventType === 'yahrzeit'
+                        ? 'text-indigo-700 dark:text-indigo-400'
+                        : 'text-slate-600 dark:text-slate-400';
 
                     return (
                       <tr
