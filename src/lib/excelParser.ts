@@ -707,7 +707,8 @@ function parseEventTypeVal(raw: unknown, defaultType: EventType): EventType {
 function hasGenderToken(text: string, tokens: string[]): boolean {
   return tokens.some((tok) => {
     const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('(^|[\\s/\\-_.,()"'״׳])' + escaped + '($|[\\s/\\-_.,()"'״׳])', 'i').test(text);
+    const boundary = '[\\s/\\-_.,()"\\x27\\u05F4\\u05F3]';
+    return new RegExp('(^|' + boundary + ')' + escaped + '($|' + boundary + ')', 'i').test(text);
   });
 }
 
