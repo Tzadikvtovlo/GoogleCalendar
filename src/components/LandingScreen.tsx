@@ -123,6 +123,9 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
         <div className="lg:col-span-7 surface-card rounded-2xl p-8 sm:p-10 flex flex-col justify-between gap-8">
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-400">
+              <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                Luach Ivri
+              </span>
               <span>ימי הולדת</span>
               <span aria-hidden="true">·</span>
               <span>ימי נישואין</span>
@@ -389,7 +392,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
 
       {/* Quiet Editorial Footer */}
       <footer className="pt-5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <span>לוח עברי ליומן גוגל — ניהול רשימות תאריכים עבריים</span>
+        <span>Luach Ivri (לוח עברי) — Hebrew Calendar Date Management &amp; Sync</span>
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -400,7 +403,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           </button>
           <span aria-hidden="true">·</span>
           <a
-            href="?privacy=1"
+            href="/privacy.html"
             onClick={(e) => {
               if (onOpenPrivacy) {
                 e.preventDefault();
