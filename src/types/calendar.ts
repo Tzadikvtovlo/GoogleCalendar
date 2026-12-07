@@ -1,4 +1,4 @@
-export type EventType = 'birthday' | 'anniversary' | 'yahrzeit';
+export type EventType = 'birthday' | 'anniversary' | 'yahrzeit' | 'unspecified';
 export type Gender = 'male' | 'female' | 'unspecified';
 export type AdarPreference = 'adar_b' | 'adar_a' | 'both';
 export type SourceCalendar = 'gregorian' | 'hebrew';
@@ -12,6 +12,7 @@ export interface EventTemplates {
   birthday: TemplatePair;
   anniversary: TemplatePair;
   yahrzeit: TemplatePair;
+  unspecified?: TemplatePair;
   chalakah: TemplatePair;
   batMitzvah: TemplatePair;
   barMitzvah: TemplatePair;
@@ -129,6 +130,10 @@ export const DEFAULT_TEMPLATES: EventTemplates = {
     title: 'יארצייט — {{שם מלא}} (שנה {{שנה}})',
     description: 'יום הזיכרון לפטירת {{שם מלא}} · תאריך עברי: {{תאריך_עברי}} · {{הערות}}',
   },
+  unspecified: {
+    title: '{{שם מלא}}',
+    description: 'תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
+  },
   chalakah: {
     title: 'חלאקה ל{{שם פרטי}} {{שם משפחה}} — גיל 3!',
     description: 'מזל טוב לחגיגת החלאקה של {{שם מלא}} בגיל {{שנה}} ({{תאריך_עברי}}) · פרשת {{פרשה}}',
@@ -160,6 +165,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   birthday: 'יום הולדת',
   anniversary: 'יום נישואין',
   yahrzeit: 'יום פטירה (יארצייט)',
+  unspecified: 'לא מוגדר',
 };
 
 export const ADAR_PREFERENCE_LABELS: Record<AdarPreference, string> = {
