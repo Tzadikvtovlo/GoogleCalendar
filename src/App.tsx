@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { months } from '@hebcal/hdate';
 import {
@@ -37,7 +37,7 @@ import { AppView, Header } from './components/Header';
 import { ListSidebar } from './components/ListSidebar';
 import { EventsTable } from './components/EventsTable';
 import { EventModal } from './components/EventModal';
-import { ExcelImportModal } from './components/ExcelImportModal';
+import { ExcelImportBatch, ExcelImportModal } from './components/ExcelImportModal';
 import {
   CalendarImportExecution,
   CalendarImportModal,
@@ -265,7 +265,7 @@ function MainApp() {
   const [events, setEvents] = useState<HebrewEventDoc[]>([]);
   const [isLoadingLists, setIsLoadingLists] = useState(false);
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
-  const [isBootstrappingDefaultList, setIsBootstrappingDefaultList] = useState(false);
+  const isBootstrappingDefaultListRef = useRef(false);
 
   // Local Demo Workspace state
   const [offlineLists, setOfflineLists] = useState<EventListDoc[]>(loadOfflineLists);
@@ -358,8 +358,8 @@ function MainApp() {
     const unsub = subscribeUserLists(user.uid, (fetchedLists) => {
       setLists(fetchedLists);
       setIsLoadingLists(false);
-      if (fetchedLists.length === 0 && !isBootstrappingDefaultList) {
-        setIsBootstrappingDefaultList(true);
+      if (fetchedLists.length === 0 && !isBootstrappingDefaultListRef.current) {
+        isBootstrappingDefaultListRef.current = true;
         createEventList(user.uid, {
           name: 'הרשימה שלי',
           description: 'ימי הולדת, נישואין ואירועים עבריים',
@@ -367,7 +367,9 @@ function MainApp() {
           .then((created) => {
             setActiveListId(created.id);
           })
-          .finally(() => setIsBootstrappingDefaultList(false));
+          .finally(() => {
+            isBootstrappingDefaultListRef.current = false;
+          });
       } else if (fetchedLists.length > 0) {
         setActiveListId((prev) =>
           fetchedLists.some((l) => l.id === prev) ? prev : fetchedLists[0].id
@@ -552,40 +554,79 @@ function MainApp() {
     });
   };
 
-  const handleExcelImport = async (
-    toAdd: Omit<
-      HebrewEventDoc,
-      'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
-    >[],
-    toUpdate: Array<{
-      eventId: string;
-      data: Omit<
-        HebrewEventDoc,
-        'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
-      >;
-    }>
-  ) => {
-    if (!effectiveActiveList) return;
-    if (user) {
-      const res = await bulkImportEvents(
-        effectiveActiveList.id,
-        user.uid,
-        toAdd,
-        toUpdate
-      );
-      showToast(`יובאו ${res.added} אירועים חדשים ועודכנו ${res.updated} קיימים`);
-    } else if (demoMode) {
-      const updMap = new Map(toUpdate.map((u) => [u.eventId, u.data]));
-      setOfflineEvents((prev) => [
-        ...prev.map((e) => (updMap.has(e.id) ? { ...e, ...updMap.get(e.id)! } : e)),
-        ...toAdd.map((a, idx) => ({
-          ...a,
-          id: `offline_imp_${Date.now()}_${idx}`,
-          listId: effectiveActiveList.id,
-          ownerId: 'offline',
-        })),
-      ]);
-      showToast(`יובאו ${toAdd.length} אירועים ונשמרו מקומית`);
+  const handleExcelImport = async (batches: ExcelImportBatch[]) => {
+    if (!effectiveActiveList || batches.length === 0) return;
+
+    let totalAdded = 0;
+    let totalUpdated = 0;
+    let newListsCount = 0;
+    let lastCreatedListId = '';
+
+    for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+      const batch = batches[bIdx];
+      let targetListId = effectiveActiveList.id;
+
+      if (batch.targetMode === 'new') {
+        const listName = (batch.newListName || 'ייבוא מאקסל').slice(0, 100);
+        if (user) {
+          const created = await createEventList(user.uid, {
+            name: listName,
+            description: 'רשימה שיובאה מקובץ אקסל / Google Sheets',
+          });
+          targetListId = created.id;
+          lastCreatedListId = created.id;
+          newListsCount++;
+        } else if (demoMode) {
+          const newId = `offline_list_${Date.now()}_${bIdx}`;
+          const created: EventListDoc = {
+            ...DEMO_LIST,
+            id: newId,
+            name: listName,
+            description: 'רשימה שיובאה מקובץ אקסל (אופליין)',
+          };
+          setOfflineLists((prev) => [...prev, created]);
+          targetListId = newId;
+          lastCreatedListId = newId;
+          newListsCount++;
+        }
+      }
+
+      if (user) {
+        const res = await bulkImportEvents(
+          targetListId,
+          user.uid,
+          batch.toAdd,
+          batch.toUpdate
+        );
+        totalAdded += res.added;
+        totalUpdated += res.updated;
+      } else if (demoMode) {
+        const updMap = new Map(batch.toUpdate.map((u) => [u.eventId, u.data]));
+        const nowStamp = Date.now();
+        setOfflineEvents((prev) => [
+          ...prev.map((e) => (updMap.has(e.id) ? { ...e, ...updMap.get(e.id)! } : e)),
+          ...batch.toAdd.map((a, idx) => ({
+            ...a,
+            id: `offline_imp_${nowStamp}_${bIdx}_${idx}`,
+            listId: targetListId,
+            ownerId: 'offline',
+          })),
+        ]);
+        totalAdded += batch.toAdd.length;
+        totalUpdated += batch.toUpdate.length;
+      }
+    }
+
+    if (lastCreatedListId) {
+      setActiveListId(lastCreatedListId);
+    }
+
+    if (newListsCount > 0) {
+      showToast(`יובאו ${totalAdded} אירועים לתוך ${newListsCount} רשימות חדשות`);
+    } else if (user) {
+      showToast(`יובאו ${totalAdded} אירועים חדשים ועודכנו ${totalUpdated} קיימים`);
+    } else {
+      showToast(`יובאו ${totalAdded} אירועים ונשמרו מקומית`);
     }
   };
 
