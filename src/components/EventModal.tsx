@@ -170,12 +170,13 @@ export const EventModal: React.FC<EventModalProps> = ({
   );
 
   const liveRenderedPreview = useMemo(() => {
+    const hasAnyName = Boolean(firstName.trim() || lastName.trim());
     const mockEvent: HebrewEventDoc = {
       id: 'preview',
       listId: list.id,
       ownerId: '',
-      firstName: firstName.trim() || 'יוסי',
-      lastName: lastName.trim() || 'כהן',
+      firstName: hasAnyName ? firstName.trim() : 'יוסי',
+      lastName: hasAnyName ? lastName.trim() : 'כהן',
       eventType,
       gender,
       sourceCalendar,
@@ -224,8 +225,8 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firstName.trim()) {
-      setError('יש להזין לפחות שם פרטי.');
+    if (!firstName.trim() && !lastName.trim()) {
+      setError('יש להזין לפחות שם פרטי או שם משפחה.');
       return;
     }
     const rawCombinedLen =
@@ -260,7 +261,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         adarPreference: isRegularAdarBirthday
           ? adarPreference
           : list.defaultAdarPreference,
-        enableMilestones,
+        enableMilestones: eventType === 'birthday' ? enableMilestones : false,
         notes: encodedNotes,
       });
       onClose();
@@ -302,11 +303,10 @@ export const EventModal: React.FC<EventModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                שם פרטי *
+                שם פרטי
               </label>
               <input
                 type="text"
-                required
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="לדוגמה: יוסי"
