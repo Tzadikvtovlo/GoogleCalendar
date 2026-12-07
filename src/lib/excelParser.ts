@@ -706,29 +706,8 @@ function parseEventTypeVal(raw: unknown, defaultType: EventType): EventType {
 
 function hasGenderToken(text: string, tokens: string[]): boolean {
   return tokens.some((tok) => {
-    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\function parseEventTypeVal(raw: unknown, defaultType: EventType): EventType {
-  const s = String(raw ?? '').trim().toLowerCase();
-  if (!s) return defaultType;
-  if (s.includes('פטירה') || s.includes('יארצייט') || s.includes('אזכרה') || s.includes('yahrzeit')) {
-    return 'yahrzeit';
-  }
-  if (s.includes('נישוא') || s.includes('חתונ') || s.includes('anniversary')) {
-    return 'anniversary';
-  }
-  if (s.includes('הולדת') || s.includes('birth')) {
-    return 'birthday';
-  }
-  return defaultType;
-}
-
-function parseGenderVal(raw: unknown): Gender {
-  const s = String(raw ?? '').trim().toLowerCase();
-  if (!s) return 'unspecified';
-  if (s === 'ז' || s === 'm' || s.includes('זכר') || s.includes('בן') || s.includes('male')) return 'male';
-  if (s === 'נ' || s === 'f' || s.includes('נקבה') || s.includes('בת') || s.includes('female')) return 'female';
-  return 'unspecified';
-}');
-    return new RegExp('(^|[\\s/\\\\-_.,()"\'״׳])' + escaped + '($|[\\s/\\\\-_.,()"\'״׳])', 'i').test(text);
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(^|[\\s/\\-_.,()"'״׳])' + escaped + '($|[\\s/\\-_.,()"'״׳])', 'i').test(text);
   });
 }
 
