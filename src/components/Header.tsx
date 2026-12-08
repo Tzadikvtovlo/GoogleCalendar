@@ -40,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
           }}
           className="text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
         >
-          לוח עברי
+          Luach Ivri · לוח עברי
         </a>
 
         {/* Zone 2: Clean single-line text navigation links */}
