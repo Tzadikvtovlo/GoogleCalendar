@@ -641,6 +641,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                       <th className="py-2.5 px-2">סוג אירוע</th>
                       <th className="py-2.5 px-2">תאריך עברי (ניתן לעריכה)</th>
                       <th className="py-2.5 px-2">אחרי שקיעה</th>
+                      <th className="py-2.5 px-2">הערות / תיאור</th>
                       <th className="py-2.5 px-3">מקור ביומן</th>
                     </tr>
                   </thead>
@@ -763,6 +764,18 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                               })
                             }
                             className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <input
+                            type="text"
+                            value={c.cleanNotes}
+                            maxLength={180}
+                            placeholder="הערה / תיאור..."
+                            onChange={(e) =>
+                              updateCandidate(c.tempId, { cleanNotes: e.target.value })
+                            }
+                            className="w-36 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2 px-3 max-w-[200px]">
