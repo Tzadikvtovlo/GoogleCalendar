@@ -591,7 +591,7 @@ export function parseRawEventsToCandidates(
 
     // Keep short note if external description adds extra info (avoid copying our own boilerplate description)
     let cleanNotes = '';
-    if (rep.description && !rep.description.includes('תאריך עברי:') && !hasLossless) {
+    if (rep.description && !rep.description.includes('תאריך עברי:')) {
       cleanNotes = rep.description.replace(/\s+/g, ' ').trim().slice(0, 180);
     }
 
@@ -664,15 +664,26 @@ export function buildImportPayloadFromCandidates(
     const existing = existingMap.get(key);
 
     let notes = c.cleanNotes;
-    if (linkGoogleSourceIds && c.sourceGoogleEventIds.length > 0) {
-      notes = encodeEventNotes(c.cleanNotes, '', '', c.sourceGoogleEventIds);
-    } else if (existing) {
-      const dec = decodeEventNotes(existing.notes);
+    const existingDecoded = existing ? decodeEventNotes(existing.notes) : null;
+    const mergedGoogleIds = Array.from(
+      new Set([
+        ...(existingDecoded?.sourceGoogleEventIds || []),
+        ...c.sourceGoogleEventIds,
+      ])
+    );
+    if (linkGoogleSourceIds && mergedGoogleIds.length > 0) {
       notes = encodeEventNotes(
-        c.cleanNotes || dec.cleanNotes,
-        dec.customTitle,
-        dec.customDescription,
-        dec.sourceGoogleEventIds
+        c.cleanNotes || existingDecoded?.cleanNotes || '',
+        existingDecoded?.customTitle || '',
+        existingDecoded?.customDescription || '',
+        mergedGoogleIds
+      );
+    } else if (existingDecoded) {
+      notes = encodeEventNotes(
+        c.cleanNotes || existingDecoded.cleanNotes,
+        existingDecoded.customTitle,
+        existingDecoded.customDescription,
+        existingDecoded.sourceGoogleEventIds
       );
     }
 

@@ -330,11 +330,13 @@ export function renderTemplateText(
   for (const [key, value] of Object.entries(vars)) {
     result = result.split(`{{${key}}}`).join(value);
   }
-  // Clean duplicate spaces if lastName or notes is empty
+  // Clean duplicate spaces and dangling middot separators if lastName or notes is empty
   return result
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+,/g, ',')
-    .replace(/·\s*$/g, '')
+    .replace(/·\s*·+/g, '·')
+    .replace(/^\s*·\s*/g, '')
+    .replace(/(?:\s*·\s*)+$/g, '')
     .trim();
 }
 
@@ -427,7 +429,12 @@ export function computeOccurrencesForEvent(
       const descTemplate = customDescription.trim() ? customDescription : pair.description;
 
       const renderedTitle = renderTemplateText(titleTemplate, templateVars);
-      const renderedDescription = renderTemplateText(descTemplate, templateVars);
+      let renderedDescription = renderTemplateText(descTemplate, templateVars);
+      if (!customDescription.trim() && cleanNotes.trim() && !descTemplate.includes('{{הערות}}')) {
+        renderedDescription = renderedDescription
+          ? `${renderedDescription} · ${cleanNotes.trim()}`
+          : cleanNotes.trim();
+      }
 
       results.push({
         occurrenceKey: `${event.id}_${targetYear}_${month}_${day}`,
