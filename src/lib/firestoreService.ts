@@ -187,9 +187,12 @@ function encodeDocPath(path: string): string {
 async function extractErrorMessage(res: Response): Promise<string> {
   const text = await res.text();
   try {
-    const parsed = JSON.parse(text) as { error?: { message?: string; status?: string } };
-    if (parsed?.error?.message) {
-      return `${parsed.error.status || res.status}: ${parsed.error.message}`;
+    const parsed = JSON.parse(text) as
+      | { error?: { message?: string; status?: string } }
+      | Array<{ error?: { message?: string; status?: string } }>;
+    const errObj = Array.isArray(parsed) ? parsed[0]?.error : parsed?.error;
+    if (errObj?.message) {
+      return `${errObj.status || res.status}: ${errObj.message}`;
     }
   } catch {
     // ignore JSON parse failure

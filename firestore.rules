@@ -298,7 +298,7 @@ service cloud.firestore {
 
     // 4. Shared Read-Only Public Projection (capability token shareId, no list scraping)
     match /sharedLists/{shareId} {
-      allow get: if isValidShareId(shareId) && resource != null && (existing().active == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow get: if isValidShareId(shareId) && (resource == null || existing().active == true || (isSignedIn() && existing().ownerId == request.auth.uid));
       allow list: if false;
       allow create: if isValidShareId(shareId)
         && isVerifiedUser()

@@ -791,7 +791,7 @@ function MainApp() {
     return (
       <div
         dir="rtl"
-        className="min-h-screen app-canvas text-slate-900 dark:text-slate-100"
+        className="min-h-screen app-canvas text-stone-900 dark:text-amber-50"
       >
         <Header
           activeView="events"
@@ -817,7 +817,7 @@ function MainApp() {
     return (
       <div
         dir="rtl"
-        className="min-h-screen app-canvas text-slate-900 dark:text-slate-100"
+        className="min-h-screen app-canvas text-stone-900 dark:text-amber-50"
       >
         <Header
           activeView="timeline"
@@ -857,7 +857,7 @@ function MainApp() {
   return (
     <div
       dir="rtl"
-      className="min-h-screen flex flex-col app-canvas text-slate-900 dark:text-slate-100"
+      className="min-h-screen flex flex-col app-canvas text-stone-900 dark:text-amber-50"
     >
       <Header
         activeView={activeView}
@@ -882,7 +882,7 @@ function MainApp() {
 
       {/* Mobile Navigation Strip */}
       {(user || demoMode) && (
-        <div className="no-print md:hidden bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+        <div className="no-print md:hidden bg-[#fffdf8]/95 dark:bg-[#130922]/95 border-b border-amber-800/20 dark:border-amber-400/20 px-4 py-2 flex items-center gap-2 overflow-x-auto">
           {(
             [
               { k: 'events', l: 'אירועים' },
@@ -896,8 +896,8 @@ function MainApp() {
               onClick={() => setActiveView(item.k)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer ${
                 activeView === item.k
-                  ? 'bg-blue-700 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  ? 'royal-cta-btn'
+                  : 'bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100'
               }`}
             >
               {item.l}
@@ -906,21 +906,21 @@ function MainApp() {
           <button
             type="button"
             onClick={() => setIsExcelModalOpen(true)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
           >
             ייבוא אקסל
           </button>
           <button
             type="button"
             onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
           >
             ייבוא יומן / ICS
           </button>
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? 'בהיר' : 'כהה'}
           </button>
@@ -929,7 +929,7 @@ function MainApp() {
 
       {/* Offline / Local Mode Info Bar */}
       {!user && demoMode && (
-        <div className="no-print bg-blue-50/90 dark:bg-blue-950/60 border-b border-blue-200 dark:border-blue-900 px-4 py-2.5 text-xs text-blue-900 dark:text-blue-200">
+        <div className="no-print bg-[#fcf4df]/95 dark:bg-[#1e1033]/95 border-b border-amber-700/30 dark:border-amber-400/25 px-4 py-2.5 text-xs text-purple-950 dark:text-amber-100">
           <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
             <span>
               מצב עבודה מקומי (אופליין) — הנתונים נשמרים בדפדפן במחשב שלך. תוכלו להוריד קובץ ICS בכל רגע, או להתחבר ל-Google לסנכרון ישיר ליומן.
@@ -937,7 +937,7 @@ function MainApp() {
             <button
               type="button"
               onClick={() => void handleSignIn()}
-              className="font-semibold underline cursor-pointer"
+              className="font-semibold text-amber-900 dark:text-amber-300 underline cursor-pointer"
             >
               התחבר עם Google עכשיו
             </button>
@@ -947,7 +947,7 @@ function MainApp() {
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
         {!authReady ? (
-          <div className="p-12 text-center text-sm text-slate-500">
+          <div className="p-12 text-center text-sm font-medium text-purple-950 dark:text-amber-200">
             טוען מערכת...
           </div>
         ) : !user && !demoMode ? (
@@ -1137,7 +1137,7 @@ function MainApp() {
       {toastMsg && (
         <div
           role="status"
-          className="no-print fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg"
+          className="no-print fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-lg bg-purple-950 dark:bg-amber-300 text-amber-50 dark:text-purple-950 border border-amber-400/40 text-sm font-medium shadow-xl"
         >
           {toastMsg}
         </div>

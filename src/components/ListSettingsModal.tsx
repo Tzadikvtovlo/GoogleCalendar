@@ -6,6 +6,7 @@ import {
   EventListDoc,
   MilestoneSettings,
 } from '../types/calendar';
+import { YearsAheadControl } from './YearsAheadControl';
 
 interface ListSettingsModalProps {
   open: boolean;
@@ -66,19 +67,19 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">
+      <div className="w-full max-w-lg surface-modal rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
+          <h2 className="text-lg font-bold font-display text-purple-950 dark:text-[#fef9eb]">
             הגדרות רשימה
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+            className="p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-lg cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -86,7 +87,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
               שם הרשימה
             </label>
             <input
@@ -95,12 +96,12 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
               maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
               תיאור קצר
             </label>
             <input
@@ -108,27 +109,25 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 שנים קדימה לחישוב וסנכרון
               </label>
-              <input
-                type="number"
-                min={1}
-                max={30}
+              <YearsAheadControl
                 value={yearsAhead}
-                onChange={(e) => setYearsAhead(Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm font-mono-num rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                onChange={setYearsAhead}
+                variant="field"
+                ariaLabel="שנים קדימה לחישוב וסנכרון"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 ברירת מחדל לאדר בשנה מעוברת
               </label>
               <select
@@ -136,7 +135,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                 onChange={(e) =>
                   setDefaultAdarPreference(e.target.value as AdarPreference)
                 }
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               >
                 {Object.entries(ADAR_PREFERENCE_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -148,56 +147,56 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
           </div>
 
           <div className="pt-2 space-y-2.5">
-            <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
               הפעלת ציוני דרך אוטומטיים בימי הולדת:
             </div>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={milestones.chalakah}
                 onChange={(e) =>
                   setMilestones((m) => ({ ...m, chalakah: e.target.checked }))
                 }
-                className="rounded border-slate-300 dark:border-slate-600"
+                className="rounded border-amber-800/40 dark:border-amber-400/40"
               />
               <span>חלאקה (גיל 3)</span>
             </label>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={milestones.batMitzvah}
                 onChange={(e) =>
                   setMilestones((m) => ({ ...m, batMitzvah: e.target.checked }))
                 }
-                className="rounded border-slate-300 dark:border-slate-600"
+                className="rounded border-amber-800/40 dark:border-amber-400/40"
               />
               <span>בת מצווה (גיל 12)</span>
             </label>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={milestones.barMitzvah}
                 onChange={(e) =>
                   setMilestones((m) => ({ ...m, barMitzvah: e.target.checked }))
                 }
-                className="rounded border-slate-300 dark:border-slate-600"
+                className="rounded border-amber-800/40 dark:border-amber-400/40"
               />
               <span>בר מצווה (גיל 13)</span>
             </label>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-amber-800/15 dark:border-amber-400/15">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#efe7d6] dark:bg-[#24133e] text-stone-700 dark:text-purple-100 cursor-pointer"
             >
               ביטול
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50"
+              className="royal-cta-btn px-5 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
             >
               {isSaving ? 'שומר...' : 'שמור הגדרות'}
             </button>

@@ -356,25 +356,25 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-4xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl my-6 flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-4xl surface-modal rounded-2xl my-6 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20 shrink-0">
           <div>
-            <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold font-display text-purple-950 dark:text-[#fef9eb]">
               אשף ייבוא אקסל / Google Sheets לרשימה &quot;{list.name}&quot;
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono-num">
+            <p className="text-xs text-stone-600 dark:text-purple-200/75 mt-0.5 font-mono-num">
               {subtitleText}
             </p>
           </div>
           <button
             type="button"
             onClick={resetAndClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+            className="p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-lg cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -397,18 +397,18 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   const f = e.dataTransfer.files?.[0] || null;
                   void handleFileChange(f);
                 }}
-                className="flex flex-col items-center justify-center p-8 sm:p-10 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 hover:border-blue-600 transition-colors cursor-pointer text-center space-y-3"
+                className="flex flex-col items-center justify-center p-8 sm:p-10 border-2 border-dashed border-amber-800/35 dark:border-amber-400/30 rounded-xl surface-inset hover:border-purple-900 dark:hover:border-amber-300 transition-colors cursor-pointer text-center space-y-3"
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-purple-950 dark:bg-amber-400 text-amber-100 dark:text-purple-950 flex items-center justify-center shadow-sm">
                   {isParsing ? <Loader2 size={22} className="animate-spin" /> : <Upload size={22} />}
                 </div>
                 <div className="space-y-1">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <div className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                     {isParsing
                       ? 'קורא ומנתח גיליונות וטבלאות...'
                       : 'גררו לכאן קובץ אקסל (.xlsx / .xls) או CSV, או לחצו לבחירה'}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-stone-600 dark:text-purple-200/75">
                     תמיכה מלאה בגיליונות מרובים ובמספר טבלאות נפרדות באותו גיליון (טבלאות Excel מוגדרות או טבלאות מופרדות)
                   </div>
                 </div>
@@ -423,10 +423,10 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
               {/* Google Sheets Link Import */}
               <form
                 onSubmit={(e) => void handleFetchGoogleSheet(e)}
-                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3"
+                className="p-4 rounded-xl surface-inset space-y-3"
               >
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <Link2 size={16} className="text-blue-700 dark:text-blue-400 shrink-0" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-purple-950 dark:text-amber-50">
+                  <Link2 size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
                   <span>ייבוא ישיר מקישור Google Sheets</span>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2.5">
@@ -436,30 +436,30 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     value={googleSheetUrl}
                     onChange={(e) => setGoogleSheetUrl(e.target.value)}
                     placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="flex-1 px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   />
                   <button
                     type="submit"
                     disabled={isParsing}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="royal-cta-btn inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     {isParsing ? <Loader2 size={15} className="animate-spin" /> : null}
                     <span>שלוף טבלאות</span>
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-stone-600 dark:text-purple-200/70 leading-relaxed">
                   ודאו שבהרשאות השיתוף של הגיליון ב-Google Sheets בחרתם &quot;כל מי שקיבל את הקישור יכול לצפות&quot;. גיליונות מרובים או מספר טבלאות באותו גיליון יופיעו בנפרד לבחירתכם.
                 </p>
               </form>
 
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl surface-inset">
                 <div className="flex items-center gap-3">
-                  <FileSpreadsheet size={20} className="text-slate-500 shrink-0" />
+                  <FileSpreadsheet size={20} className="text-purple-900 dark:text-amber-300 shrink-0" />
                   <div>
-                    <div className="text-sm font-medium text-slate-900 dark:text-white">
+                    <div className="text-sm font-medium text-purple-950 dark:text-amber-50">
                       רוצים לראות מבנה מומלץ?
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-stone-600 dark:text-purple-200/75">
                       הורידו קובץ אקסל לדוגמה הכולל תאריכים לועזיים, עבריים, שקיעה ותאריך חלקי
                     </div>
                   </div>
@@ -467,7 +467,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 <button
                   type="button"
                   onClick={downloadSampleExcel}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/35 cursor-pointer whitespace-nowrap"
                 >
                   <Download size={14} />
                   <span>הורד קובץ דוגמה</span>
@@ -478,14 +478,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
           {phase === 'sheets' && workbook && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#fcf3dc]/90 dark:bg-[#24133e]/85 border border-amber-700/30 dark:border-amber-400/25">
                 <div className="flex items-start gap-3">
-                  <Layers size={18} className="text-blue-700 dark:text-blue-400 mt-0.5 shrink-0" />
+                  <Layers size={18} className="text-purple-900 dark:text-amber-300 mt-0.5 shrink-0" />
                   <div className="space-y-0.5">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <div className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                       זוהו {nonEmptySheetNames.length} טבלאות / גיליונות נתונים
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                    <p className="text-xs text-stone-700 dark:text-purple-100/80">
                       בחרו אילו טבלאות לייבא. בשלב הבא תעברו מסך אחר מסך כדי לפרש ולשייך כל טבלה בנפרד (כולל טבלאות שונות באותו גיליון).
                     </p>
                   </div>
@@ -494,14 +494,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedSheets(nonEmptySheetNames)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#fffdf8] dark:bg-[#180c2c] border border-amber-800/25 dark:border-amber-400/25 text-purple-950 dark:text-amber-100 cursor-pointer"
                   >
                     בחר הכל
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedSheets([])}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#fffdf8] dark:bg-[#180c2c] border border-amber-800/25 dark:border-amber-400/25 text-stone-600 dark:text-purple-200 cursor-pointer"
                   >
                     נקה בחירה
                   </button>
@@ -510,30 +510,30 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
               {/* Destination choice across sheets/tables */}
               {selectedSheets.length > 0 && (
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl surface-inset space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="text-xs font-semibold text-purple-950 dark:text-amber-100">
                       יעד השמירה לטבלאות שנבחרו (ניתן גם לבחור יעד שונה לכל טבלה למטה):
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => applyDestinationToAll('current')}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:border-purple-800 dark:hover:border-amber-300 cursor-pointer"
                       >
                         כולן לרשימה הנוכחית (&quot;{list.name}&quot;)
                       </button>
                       <button
                         type="button"
                         onClick={() => applyDestinationToAll('shared_new')}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:border-purple-800 dark:hover:border-amber-300 cursor-pointer"
                       >
                         כולן לרשימה חדשה אחת
                       </button>
                       <button
                         type="button"
                         onClick={() => applyDestinationToAll('separate')}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:border-purple-800 dark:hover:border-amber-300 cursor-pointer"
                       >
                         רשימה נפרדת לכל טבלה
                       </button>
@@ -542,7 +542,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
                   {hasSharedNewDestination && (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-                      <label className="text-xs text-slate-600 dark:text-slate-300 shrink-0">
+                      <label className="text-xs text-stone-700 dark:text-purple-200 shrink-0">
                         שם הרשימה החדשה המשותפת:
                       </label>
                       <input
@@ -551,7 +551,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                         onChange={(e) => setSharedNewListName(e.target.value)}
                         maxLength={100}
                         placeholder="לדוגמה: ייבוא משפחה"
-                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                        className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                       />
                     </div>
                   )}
@@ -575,8 +575,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       key={key}
                       className={`flex flex-col gap-2.5 p-4 rounded-xl border transition-colors ${
                         isChecked
-                          ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/30'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50'
+                          ? 'border-purple-900 bg-[#fcf3de]/80 dark:border-amber-400 dark:bg-[#2a154a]/80'
+                          : 'border-amber-800/20 dark:border-amber-400/15 surface-inset'
                       }`}
                     >
                       <label className="flex items-start gap-3 cursor-pointer">
@@ -584,19 +584,19 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => toggleSheetSelection(key)}
-                          className="mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                          className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                         />
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
-                              <Table2 size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
+                            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-950 dark:text-amber-50 truncate">
+                              <Table2 size={14} className="text-purple-900 dark:text-amber-300 shrink-0" />
                               <span className="truncate">{sheetObj.displayName || key}</span>
                             </span>
-                            <span className="text-xs font-mono-num text-blue-700 dark:text-blue-400 shrink-0">
+                            <span className="text-xs font-mono-num text-purple-900 dark:text-amber-300 shrink-0">
                               {sheetObj.rows.length} שורות
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[11px] text-stone-600 dark:text-purple-200/75">
                             {sourceTag} · טורים: {sheetObj.headers.slice(0, 4).join(' · ')}
                             {sheetObj.headers.length > 4 ? ' ...' : ''}
                           </div>
@@ -604,9 +604,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       </label>
 
                       {isChecked && cfg && (
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                        <div className="pt-2 border-t border-amber-800/15 dark:border-amber-400/15 space-y-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                            <span className="text-[11px] text-stone-600 dark:text-purple-200/75 shrink-0">
                               יעד:
                             </span>
                             <select
@@ -620,7 +620,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                                   },
                                 }))
                               }
-                              className="flex-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                              className="flex-1 px-2.5 py-1 text-xs rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                             >
                               <option value="current">רשימה נוכחית (&quot;{list.name}&quot;)</option>
                               <option value="shared_new">רשימה חדשה משותפת</option>
@@ -640,7 +640,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                               }
                               maxLength={100}
                               placeholder="שם הרשימה החדשה"
-                              className="w-full px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                              className="w-full px-2.5 py-1 text-xs rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                             />
                           )}
                         </div>
@@ -656,8 +656,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <div className="space-y-5">
               {/* Multi-table / multi-sheet screen-by-screen stepper */}
               {selectedSheets.length > 1 && (
-                <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
-                  <span className="text-xs font-semibold text-blue-900 dark:text-blue-200 ml-2">
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-[#fcf3dc]/90 dark:bg-[#24133e]/85 border border-amber-700/30 dark:border-amber-400/25">
+                  <span className="text-xs font-semibold text-purple-950 dark:text-amber-200 ml-2">
                     טבלה {mappingIndex + 1} מתוך {selectedSheets.length}:
                   </span>
                   {selectedSheets.map((sKey, idx) => {
@@ -669,8 +669,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                         onClick={() => setMappingIndex(idx)}
                         className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                           idx === mappingIndex
-                            ? 'bg-blue-700 text-white'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400'
+                            ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950'
+                            : 'bg-[#fffdf8] dark:bg-[#180c2c] border border-amber-800/25 dark:border-amber-400/25 text-purple-950 dark:text-amber-100 hover:border-purple-800'
                         }`}
                       >
                         {idx + 1}. {label}
@@ -786,8 +786,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                                 }
                                 className={`w-full px-2.5 py-1.5 text-xs rounded-lg border ${
                                   mappedVal !== 'ignore'
-                                    ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/30 text-slate-900 dark:text-white font-medium'
-                                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                                    ? 'border-purple-900 bg-[#fcf3de] dark:border-amber-400 dark:bg-[#2a154a] text-purple-950 dark:text-amber-50 font-medium'
+                                    : 'border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-600 dark:text-purple-200/75'
                                 }`}
                               >
                                 {EXCEL_MAPPING_OPTIONS.map((opt) => (
@@ -811,35 +811,35 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <div className="space-y-4">
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">שורות תקינות</div>
-                  <div className="text-xl font-bold font-mono-num text-green-700 dark:text-green-400 mt-0.5">
+                <div className="p-3 rounded-xl surface-inset">
+                  <div className="text-xs text-stone-600 dark:text-purple-200/75">שורות תקינות</div>
+                  <div className="text-xl font-bold font-mono-num text-emerald-700 dark:text-emerald-400 mt-0.5">
                     {stats.valid}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">שגיאות (ידולגו)</div>
+                <div className="p-3 rounded-xl surface-inset">
+                  <div className="text-xs text-stone-600 dark:text-purple-200/75">שגיאות (ידולגו)</div>
                   <div className="text-xl font-bold font-mono-num text-red-600 dark:text-red-400 mt-0.5">
                     {stats.invalid}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">תאריכים חלקיים</div>
-                  <div className="text-xl font-bold font-mono-num text-amber-600 dark:text-amber-400 mt-0.5">
+                <div className="p-3 rounded-xl surface-inset">
+                  <div className="text-xs text-stone-600 dark:text-purple-200/75">תאריכים חלקיים</div>
+                  <div className="text-xl font-bold font-mono-num text-amber-700 dark:text-amber-300 mt-0.5">
                     {stats.warnings}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">רשומות קיימות</div>
-                  <div className="text-xl font-bold font-mono-num text-blue-700 dark:text-blue-400 mt-0.5">
+                <div className="p-3 rounded-xl surface-inset">
+                  <div className="text-xs text-stone-600 dark:text-purple-200/75">רשומות קיימות</div>
+                  <div className="text-xl font-bold font-mono-num text-purple-900 dark:text-purple-300 mt-0.5">
                     {stats.duplicates}
                   </div>
                 </div>
               </div>
 
               {stats.duplicates > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl surface-inset text-xs">
+                  <span className="font-medium text-purple-950 dark:text-amber-100">
                     זוהו {stats.duplicates} רשומות עם שם וסוג שכבר קיימים ברשימה:
                   </span>
                   <select
@@ -847,7 +847,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     onChange={(e) =>
                       setDuplicateMode(e.target.value as 'update' | 'add' | 'skip')
                     }
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="px-3 py-1.5 rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   >
                     <option value="update">עדכן רשומות קיימות</option>
                     <option value="skip">דלג על קיימות</option>
@@ -857,9 +857,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
               )}
 
               {/* Preview Table */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto max-h-80">
+              <div className="border border-amber-800/25 dark:border-amber-400/20 rounded-xl overflow-x-auto max-h-80">
                 <table className="w-full text-right border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                  <thead className="sticky top-0 bg-[#f6efe1] dark:bg-[#1a0d30] border-b border-amber-800/20 dark:border-amber-400/20 text-purple-950 dark:text-amber-200">
                     <tr>
                       {selectedSheets.length > 1 && <th className="py-2.5 px-3">מקור / טבלה</th>}
                       <th className="py-2.5 px-3">שורה</th>
@@ -869,24 +869,24 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       <th className="py-2.5 px-3">סטטוס</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-amber-800/12 dark:divide-amber-400/12">
                     {previewRows.map((row, idx) => (
                       <tr key={`${row.sheetName || 's'}_${row.rowIndex}_${idx}`}>
                         {selectedSheets.length > 1 && (
-                          <td className="py-2 px-3 text-slate-500 dark:text-slate-400">
+                          <td className="py-2 px-3 text-stone-600 dark:text-purple-200/75">
                             {row.sheetName}
                           </td>
                         )}
-                        <td className="py-2 px-3 font-mono-num text-slate-400">
+                        <td className="py-2 px-3 font-mono-num text-stone-400 dark:text-purple-300/55">
                           {row.rowIndex}
                         </td>
-                        <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100">
+                        <td className="py-2 px-3 font-medium text-purple-950 dark:text-amber-50">
                           {[row.firstName, row.lastName].filter(Boolean).join(' ') || '—'}
                         </td>
-                        <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
+                        <td className="py-2 px-3 text-stone-600 dark:text-purple-200/80">
                           {EVENT_TYPE_LABELS[row.eventType]}
                         </td>
-                        <td className="py-2 px-3 text-slate-900 dark:text-slate-100">
+                        <td className="py-2 px-3 text-purple-950 dark:text-amber-50">
                           {row.hebrewPreview}
                           {row.afterSunset && ' · אחרי שקיעה'}
                         </td>
@@ -897,12 +897,12 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                               <span>{row.error}</span>
                             </span>
                           ) : row.warning ? (
-                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
                               <AlertTriangle size={13} />
                               <span>{row.warning}</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                               <CheckCircle2 size={13} />
                               <span>
                                 {row.isDuplicateExisting ? 'מוכן (קיים)' : 'מוכן לייבוא'}
@@ -920,7 +920,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-amber-800/20 dark:border-amber-400/20 shrink-0">
           <div>
             {phase !== 'upload' && (
               <button
@@ -941,7 +941,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     setPhase('upload');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#efe7d6] dark:bg-[#24133e] text-stone-700 dark:text-purple-100 hover:bg-[#e5dac2] dark:hover:bg-[#311b52] cursor-pointer"
               >
                 <ArrowRight size={15} />
                 <span>חזרה</span>
@@ -953,7 +953,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <button
               type="button"
               onClick={resetAndClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-lg text-stone-600 dark:text-purple-200/80 hover:bg-amber-50 dark:hover:bg-purple-900/35 cursor-pointer"
             >
               ביטול
             </button>
@@ -966,7 +966,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   setMappingIndex(0);
                   setPhase('map');
                 }}
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50"
+                className="royal-cta-btn inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
               >
                 <span>המשך למיפוי 1 מתוך {selectedSheets.length}</span>
                 <ArrowLeft size={15} />
@@ -983,7 +983,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     setPhase('preview');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer"
+                className="royal-cta-btn inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium rounded-lg cursor-pointer"
               >
                 <span>{nextButtonLabel}</span>
                 <ArrowLeft size={15} />
@@ -995,7 +995,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 type="button"
                 disabled={isImporting || stats.valid === 0}
                 onClick={() => void handleConfirmImport()}
-                className="px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50 font-mono-num"
+                className="royal-cta-btn px-5 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50 font-mono-num"
               >
                 {isImporting ? 'מייבא...' : `ייבא ${stats.valid} אירועים`}
               </button>

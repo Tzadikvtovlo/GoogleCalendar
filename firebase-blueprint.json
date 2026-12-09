@@ -98,6 +98,7 @@
             "birthday": { "$ref": "#/entities/TemplatePair" },
             "anniversary": { "$ref": "#/entities/TemplatePair" },
             "yahrzeit": { "$ref": "#/entities/TemplatePair" },
+            "unspecified": { "$ref": "#/entities/TemplatePair" },
             "chalakah": { "$ref": "#/entities/TemplatePair" },
             "batMitzvah": { "$ref": "#/entities/TemplatePair" },
             "barMitzvah": { "$ref": "#/entities/TemplatePair" }
@@ -167,7 +168,6 @@
         },
         "firstName": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 80
         },
         "lastName": {
@@ -176,7 +176,7 @@
         },
         "eventType": {
           "type": "string",
-          "enum": ["birthday", "anniversary", "yahrzeit"],
+          "enum": ["birthday", "anniversary", "yahrzeit", "unspecified"],
           "maxLength": 20
         },
         "gender": {
@@ -321,9 +321,9 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "isPublic": { "type": "boolean" },
-        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "firstName": { "type": "string", "maxLength": 80 },
         "lastName": { "type": "string", "maxLength": 80 },
-        "eventType": { "type": "string", "enum": ["birthday", "anniversary", "yahrzeit"], "maxLength": 20 },
+        "eventType": { "type": "string", "enum": ["birthday", "anniversary", "yahrzeit", "unspecified"], "maxLength": 20 },
         "gender": { "type": "string", "enum": ["male", "female", "unspecified"], "maxLength": 16 },
         "sourceCalendar": { "type": "string", "enum": ["gregorian", "hebrew"], "maxLength": 16 },
         "gregYear": { "type": "integer" },

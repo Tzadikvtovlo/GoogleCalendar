@@ -274,19 +274,19 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl my-8">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">
+      <div className="w-full max-w-2xl surface-modal rounded-2xl overflow-hidden my-8">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
+          <h2 className="text-lg font-bold font-display text-purple-950 dark:text-[#fef9eb]">
             {editingEvent ? 'עריכת אירוע עברי' : 'הוספת אירוע עברי חדש'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+            className="p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-lg cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -302,7 +302,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Names & Type */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 שם פרטי
               </label>
               <input
@@ -311,11 +311,11 @@ export const EventModal: React.FC<EventModalProps> = ({
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="לדוגמה: יוסי"
                 maxLength={80}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 שם משפחה
               </label>
               <input
@@ -324,20 +324,20 @@ export const EventModal: React.FC<EventModalProps> = ({
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="לדוגמה: כהן"
                 maxLength={80}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 סוג אירוע
               </label>
               <select
                 value={eventType}
                 onChange={(e) => setEventType(e.target.value as EventType)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               >
                 {Object.entries(EVENT_TYPE_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -347,13 +347,13 @@ export const EventModal: React.FC<EventModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 מגדר (לזיהוי בר/בת מצווה וחלאקה)
               </label>
               <select
                 value={gender}
                 onChange={(e) => setGender(e.target.value as Gender)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               >
                 {Object.entries(GENDER_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -367,17 +367,17 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Calendar Source Toggle */}
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-medium text-stone-700 dark:text-purple-200">
                 הזנת תאריך מקור
               </span>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-[#f1e9d8] dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/20 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setSourceCalendar('gregorian')}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     sourceCalendar === 'gregorian'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 shadow-xs'
+                      : 'text-stone-700 dark:text-purple-200/80'
                   }`}
                 >
                   לפי תאריך לועזי
@@ -387,8 +387,8 @@ export const EventModal: React.FC<EventModalProps> = ({
                   onClick={() => setSourceCalendar('hebrew')}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     sourceCalendar === 'hebrew'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 shadow-xs'
+                      : 'text-stone-700 dark:text-purple-200/80'
                   }`}
                 >
                   לפי תאריך עברי
@@ -397,16 +397,16 @@ export const EventModal: React.FC<EventModalProps> = ({
             </div>
 
             {sourceCalendar === 'gregorian' ? (
-              <div className="space-y-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div className="space-y-3 p-4 rounded-xl surface-inset">
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                       יום
                     </label>
                     <select
                       value={gregDay}
                       onChange={(e) => setGregDay(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                     >
                       {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d}>
@@ -416,13 +416,13 @@ export const EventModal: React.FC<EventModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                       חודש
                     </label>
                     <select
                       value={gregMonth}
                       onChange={(e) => setGregMonth(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                     >
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                         <option key={m} value={m}>
@@ -432,7 +432,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                       שנה (אופציונלי)
                     </label>
                     <input
@@ -442,14 +442,14 @@ export const EventModal: React.FC<EventModalProps> = ({
                         setGregYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))
                       }
                       placeholder="ללא שנה"
-                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                     />
                   </div>
                 </div>
 
                 {/* Sunset Suggestion Toggle */}
                 <div className="pt-2 space-y-2">
-                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
                     האם האירוע התרחש לפני השקיעה או אחרי צאת הכוכבים / שקיעה?
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -458,12 +458,12 @@ export const EventModal: React.FC<EventModalProps> = ({
                       onClick={() => setAfterSunset(false)}
                       className={`flex items-center justify-between p-3 rounded-lg border text-right transition-colors cursor-pointer ${
                         !afterSunset
-                          ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/50 text-slate-900 dark:text-white'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                          ? 'border-purple-900 bg-[#fcf3de] dark:border-amber-400 dark:bg-[#2a154a] text-purple-950 dark:text-amber-50'
+                          : 'border-amber-800/20 dark:border-amber-400/15 bg-[#fffdf8] dark:bg-[#150a26] text-stone-600 dark:text-purple-200/75'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <Sun size={15} className="text-amber-500 shrink-0" />
+                        <Sun size={15} className="text-amber-600 shrink-0" />
                         <span className="text-xs font-medium">לפני השקיעה (ביום)</span>
                       </div>
                       <span className="text-xs font-semibold">
@@ -480,12 +480,12 @@ export const EventModal: React.FC<EventModalProps> = ({
                       onClick={() => setAfterSunset(true)}
                       className={`flex items-center justify-between p-3 rounded-lg border text-right transition-colors cursor-pointer ${
                         afterSunset
-                          ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/50 text-slate-900 dark:text-white'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                          ? 'border-purple-900 bg-[#fcf3de] dark:border-amber-400 dark:bg-[#2a154a] text-purple-950 dark:text-amber-50'
+                          : 'border-amber-800/20 dark:border-amber-400/15 bg-[#fffdf8] dark:bg-[#150a26] text-stone-600 dark:text-purple-200/75'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <Moon size={15} className="text-blue-500 shrink-0" />
+                        <Moon size={15} className="text-purple-800 dark:text-amber-300 shrink-0" />
                         <span className="text-xs font-medium">אחרי השקיעה (בערב)</span>
                       </div>
                       <span className="text-xs font-semibold">
@@ -500,15 +500,15 @@ export const EventModal: React.FC<EventModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-3 gap-3 p-4 rounded-xl surface-inset">
                 <div>
-                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                  <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                     יום עברי
                   </label>
                   <select
                     value={hebDay}
                     onChange={(e) => setHebDay(Number(e.target.value))}
-                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   >
                     {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
                       <option key={d} value={d}>
@@ -518,13 +518,13 @@ export const EventModal: React.FC<EventModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                  <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                     חודש עברי
                   </label>
                   <select
                     value={hebMonth}
                     onChange={(e) => setHebMonth(Number(e.target.value))}
-                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   >
                     {HEBREW_MONTHS.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -534,7 +534,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                  <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                     שנה עברית (בספרות, אופציונלי)
                   </label>
                   <input
@@ -544,7 +544,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                       setHebYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))
                     }
                     placeholder="למשל 5755"
-                    className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   />
                 </div>
               </div>
@@ -556,13 +556,13 @@ export const EventModal: React.FC<EventModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {isRegularAdarBirthday ? (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                     יום הולדת באדר רגיל — בחירה לשנה מעוברת
                   </label>
                   <select
                     value={adarPreference}
                     onChange={(e) => setAdarPreference(e.target.value as AdarPreference)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/30 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-amber-700/40 dark:border-amber-400/35 bg-[#fcf4df] dark:bg-[#24133e] text-purple-950 dark:text-amber-100"
                   >
                     {Object.entries(ADAR_PREFERENCE_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>
@@ -572,19 +572,19 @@ export const EventModal: React.FC<EventModalProps> = ({
                   </select>
                 </div>
               ) : isLeapYearAdar ? (
-                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                <div className="p-3 rounded-lg surface-inset text-xs text-stone-600 dark:text-purple-200/80">
                   התאריך המקורי חל בשנה מעוברת ({resolvedHeb.hebMonth === months.ADAR_I ? "אדר א'" : "אדר ב'"}) ולכן יחגג בחודש זה בכל שנה מעוברת.
                 </div>
               ) : null}
 
               {eventType === 'birthday' && (
                 <div className="flex items-center">
-                  <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <label className="flex items-center gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={enableMilestones}
                       onChange={(e) => setEnableMilestones(e.target.checked)}
-                      className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                     />
                     <span>הדגש ציוני דרך (חלאקה 3, בת/בר מצווה 12/13)</span>
                   </label>
@@ -594,7 +594,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
               הערות (אופציונלי — זמין גם בתבנית דרך {'{{הערות}}'})
             </label>
             <input
@@ -603,43 +603,43 @@ export const EventModal: React.FC<EventModalProps> = ({
               onChange={(e) => setNotes(e.target.value)}
               maxLength={300}
               placeholder="הערה קצרה שתופיע בתיאור האירוע"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
             />
           </div>
 
           {/* Per-Event Custom Wording */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
+          <div className="rounded-xl surface-inset overflow-hidden">
             <button
               type="button"
               onClick={() => setShowCustomWording((v) => !v)}
-              className="w-full flex items-center justify-between px-4 py-3 text-right hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 text-right hover:bg-amber-50/70 dark:hover:bg-purple-900/30 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Sparkles size={15} className="text-blue-700 dark:text-blue-400 shrink-0" />
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <Sparkles size={15} className="text-purple-900 dark:text-amber-300 shrink-0" />
+                <span className="text-xs font-semibold text-purple-950 dark:text-amber-100">
                   ניסוח מותאם אישית לאירוע זה (אופציונלי)
                 </span>
                 {(customTitle.trim() || customDescription.trim()) && (
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950">
                     פעיל
                   </span>
                 )}
               </div>
               {showCustomWording ? (
-                <ChevronUp size={16} className="text-slate-400" />
+                <ChevronUp size={16} className="text-stone-400" />
               ) : (
-                <ChevronDown size={16} className="text-slate-400" />
+                <ChevronDown size={16} className="text-stone-400" />
               )}
             </button>
 
             {showCustomWording && (
-              <div className="px-4 pb-4 pt-2 space-y-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="px-4 pb-4 pt-2 space-y-3 border-t border-amber-800/15 dark:border-amber-400/15">
+                <p className="text-[11px] text-stone-600 dark:text-purple-200/75">
                   שדות אלה דורסים את תבנית הרשימה עבור אירוע זה בלבד. השאירו ריק כדי להשתמש בתבנית הרגילה. ניתן לשלב תגיות כמו {'{{שם מלא}}'} או {'{{שנה}}'}.
                 </p>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
                     כותרת מותאמת אישית
                   </label>
                   <input
@@ -649,12 +649,12 @@ export const EventModal: React.FC<EventModalProps> = ({
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder="למשל: מזל טוב לסבא {{שם מלא}} ({{שנה}})"
                     maxLength={200}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
                     תיאור מותאם אישית
                   </label>
                   <textarea
@@ -664,12 +664,12 @@ export const EventModal: React.FC<EventModalProps> = ({
                     onChange={(e) => setCustomDescription(e.target.value)}
                     placeholder="תיאור ספציפי שיופיע בגוף האירוע ביומן (אופציונלי)"
                     maxLength={320}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
+                  <span className="text-[11px] text-stone-600 dark:text-purple-200/75 ml-1">
                     הוסף תגית ל{activeCustomField === 'title' ? 'כותרת' : 'תיאור'}:
                   </span>
                   {TEMPLATE_TOKENS.slice(0, 7).map((t) => (
@@ -677,7 +677,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                       key={t.token}
                       type="button"
                       onClick={() => insertTokenToCustom(t.token)}
-                      className="px-2 py-1 text-[11px] font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 cursor-pointer"
+                      className="px-2 py-1 text-[11px] font-medium rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:border-purple-800 dark:hover:border-amber-300 cursor-pointer"
                     >
                       {t.label}
                     </button>
@@ -689,32 +689,32 @@ export const EventModal: React.FC<EventModalProps> = ({
 
           {/* Live Rendered Preview */}
           {liveRenderedPreview && (
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="p-4 rounded-xl surface-inset space-y-1">
+              <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
                 תצוגה מקדימה למועד הקרוב ({liveRenderedPreview.gregorianFormatted} ·{' '}
                 {liveRenderedPreview.hebrewDateFormatted})
               </div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                 {liveRenderedPreview.renderedTitle}
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-300">
+              <div className="text-xs text-stone-600 dark:text-purple-100/80">
                 {liveRenderedPreview.renderedDescription}
               </div>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#efe7d6] dark:bg-[#24133e] text-stone-700 dark:text-purple-100 hover:bg-[#e5dac2] dark:hover:bg-[#311b52] cursor-pointer"
             >
               ביטול
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer disabled:opacity-50"
+              className="royal-cta-btn px-5 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
             >
               {isSaving ? 'שומר...' : editingEvent ? 'שמור שינויים' : 'הוסף אירוע'}
             </button>

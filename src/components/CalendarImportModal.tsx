@@ -355,20 +355,20 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-5xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl my-6 overflow-hidden">
+      <div className="w-full max-w-5xl surface-modal rounded-2xl my-6 overflow-hidden">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
           <div className="flex items-center gap-2.5">
-            <Calendar size={20} className="text-blue-700 dark:text-blue-400" />
+            <Calendar size={20} className="text-purple-900 dark:text-amber-300" />
             <div>
-              <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">
+              <h2 className="text-lg font-bold font-display text-purple-950 dark:text-[#fef9eb]">
                 ייבוא יומן קיים (קובץ ICS או יומן Google ישירות)
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-stone-600 dark:text-purple-200/75">
                 טעינת אירועים קיימים, המרה לתאריך עברי, עריכה וסנכרון חוזר ללא כפילויות
               </p>
             </div>
@@ -377,21 +377,21 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
             type="button"
             disabled={isImporting}
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+            className="p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-lg cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="px-6 pt-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex items-center gap-2">
+        <div className="px-6 pt-4 border-b border-amber-800/20 dark:border-amber-400/20 bg-[#f7f0e2]/70 dark:bg-[#140a24]/70 flex items-center gap-2">
           <button
             type="button"
             onClick={() => handleTabSwitch('ics')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-lg border-b-2 transition-colors cursor-pointer ${
               activeTab === 'ics'
-                ? 'border-blue-700 text-blue-700 dark:border-blue-400 dark:text-blue-400 bg-white dark:bg-slate-900'
-                : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'border-purple-900 text-purple-950 dark:border-amber-400 dark:text-amber-300 bg-[#fffdf8] dark:bg-[#1c0f32]'
+                : 'border-transparent text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200'
             }`}
           >
             <FileUp size={16} />
@@ -402,8 +402,8 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
             onClick={() => handleTabSwitch('google')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-lg border-b-2 transition-colors cursor-pointer ${
               activeTab === 'google'
-                ? 'border-blue-700 text-blue-700 dark:border-blue-400 dark:text-blue-400 bg-white dark:bg-slate-900'
-                : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'border-purple-900 text-purple-950 dark:border-amber-400 dark:text-amber-300 bg-[#fffdf8] dark:bg-[#1c0f32]'
+                : 'border-transparent text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200'
             }`}
           >
             <Calendar size={16} />
@@ -423,12 +423,12 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
           {rawEvents.length === 0 ? (
             activeTab === 'ics' ? (
               <div className="space-y-4">
-                <label className="flex flex-col items-center justify-center p-10 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 hover:border-blue-600 transition-colors cursor-pointer text-center space-y-3">
-                  <Upload size={32} className="text-blue-700 dark:text-blue-400" />
-                  <div className="text-base font-semibold text-slate-900 dark:text-white">
+                <label className="flex flex-col items-center justify-center p-10 rounded-xl border-2 border-dashed border-amber-800/35 dark:border-amber-400/30 surface-inset hover:border-purple-900 dark:hover:border-amber-300 transition-colors cursor-pointer text-center space-y-3">
+                  <Upload size={32} className="text-purple-900 dark:text-amber-300" />
+                  <div className="text-base font-semibold text-purple-950 dark:text-amber-50">
                     לחצו לבחירת קובץ יומן (ICS) מהמחשב
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg leading-relaxed">
+                  <p className="text-xs text-stone-600 dark:text-purple-200/75 max-w-lg leading-relaxed">
                     מתאים לקבצי יומן שיוצאו מיומן Google, Apple Calendar, Outlook או לוח עברי. המערכת מאחדת אוטומטית אירועים שנתיים חוזרים וממירה תאריכים לעברית.
                   </p>
                   <input
@@ -445,12 +445,12 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
             ) : (
               <div className="space-y-4">
                 {!token ? (
-                  <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-4">
+                  <div className="p-6 rounded-xl surface-inset space-y-4">
                     <div className="space-y-1.5">
-                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-base font-bold text-purple-950 dark:text-amber-50">
                         התחברות ליומני Google שלך
                       </h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      <p className="text-sm text-stone-700 dark:text-purple-100/80 leading-relaxed">
                         אפשרו גישה ליומן Google כדי לשאוב רשימת יומנים, לייבא מהם אירועים לעריכה במערכת, ולסנכרן שינויים בחזרה ישירות ליומן.
                       </p>
                     </div>
@@ -459,7 +459,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                         type="button"
                         disabled={isAuthorizing}
                         onClick={() => void handleAuthorizeGoogle()}
-                        className="px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50"
+                        className="royal-cta-btn px-5 py-2.5 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
                       >
                         {isAuthorizing
                           ? 'מתחבר ומבקש הרשאה...'
@@ -470,23 +470,23 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleTabSwitch('ics')}
-                        className="px-4 py-2.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="px-4 py-2.5 text-xs font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/35 cursor-pointer"
                       >
                         או ייבא קובץ ICS שיוצא מיומן Google
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-4">
+                  <div className="p-5 rounded-xl surface-inset space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <label className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                         בחרו יומן Google לייבוא ועריכה
                       </label>
                       <button
                         type="button"
                         disabled={isLoadingCals}
                         onClick={() => void loadGoogleCalendars(token)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-900 dark:text-amber-300 hover:underline cursor-pointer"
                       >
                         <RefreshCw size={13} className={isLoadingCals ? 'animate-spin' : ''} />
                         <span>רענן יומנים</span>
@@ -494,15 +494,15 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                     </div>
 
                     {isLoadingCals ? (
-                      <div className="py-4 text-sm text-slate-500">טוען רשימת יומנים...</div>
+                      <div className="py-4 text-sm text-stone-500">טוען רשימת יומנים...</div>
                     ) : calendars.length === 0 ? (
-                      <div className="py-4 text-sm text-slate-500">לא נמצאו יומנים בחשבון.</div>
+                      <div className="py-4 text-sm text-stone-500">לא נמצאו יומנים בחשבון.</div>
                     ) : (
                       <div className="space-y-3">
                         <select
                           value={selectedCalId}
                           onChange={(e) => setSelectedCalId(e.target.value)}
-                          className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                          className="w-full px-3 py-2.5 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                         >
                           {calendars.map((c) => {
                             const writable = c.accessRole === 'owner' || c.accessRole === 'writer';
@@ -527,7 +527,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                             type="button"
                             disabled={!selectedCalId || isLoadingEvents}
                             onClick={() => void handleFetchGoogleEvents()}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50"
+                            className="royal-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
                           >
                             <RefreshCw
                               size={15}
@@ -548,30 +548,30 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
             /* Loaded Events Editor & Confirmation */
             <div className="space-y-4">
               {/* Top Controls Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl surface-inset">
                 <div className="flex flex-wrap items-center gap-4 text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-white">
+                  <span className="font-semibold text-purple-950 dark:text-amber-50">
                     מקור: {sourceLabel} ({rawEvents.length} רשומות)
                   </span>
 
-                  <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-stone-700 dark:text-purple-100 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={deduplicateRecurring}
                       onChange={(e) => setDeduplicateRecurring(e.target.checked)}
-                      className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                     />
                     <span>אחד מופעים חוזרים (שנתי)</span>
                   </label>
 
-                  <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                  <label className="inline-flex items-center gap-2 text-stone-700 dark:text-purple-100">
                     <span>שקיעה:</span>
                     <select
                       value={sunsetMode}
                       onChange={(e) =>
                         setSunsetMode(e.target.value as 'auto' | 'before' | 'after')
                       }
-                      className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                      className="px-2 py-1 text-xs rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-50"
                     >
                       <option value="auto">זיהוי אוטומטי משעת האירוע</option>
                       <option value="before">הכל לפני השקיעה</option>
@@ -587,7 +587,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                     setCandidates([]);
                     setSourceLabel('');
                   }}
-                  className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-purple-900 dark:text-amber-300 hover:underline cursor-pointer"
                 >
                   בחר קובץ / יומן אחר
                 </button>
@@ -599,18 +599,18 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleAllVisible(true)}
-                    className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="font-medium text-purple-900 dark:text-amber-300 hover:underline cursor-pointer"
                   >
                     סמן הכל
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleAllVisible(false)}
-                    className="font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    className="font-medium text-stone-500 hover:text-purple-950 dark:hover:text-amber-200 cursor-pointer"
                   >
                     נקה סימון
                   </button>
-                  <span className="font-mono-num text-slate-600 dark:text-slate-300">
+                  <span className="font-mono-num text-stone-600 dark:text-purple-200/80">
                     נבחרו {selectedCount} מתוך {candidates.length} אירועים
                   </span>
                 </div>
@@ -618,22 +618,22 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                 <div className="relative w-full sm:w-64">
                   <Search
                     size={14}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
                   />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="סינון לפי שם או כותרת מקור..."
-                    className="w-full pr-8 pl-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                    className="w-full pr-8 pl-3 py-1.5 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
                   />
                 </div>
               </div>
 
               {/* Editable Candidates Table */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto max-h-80 overflow-y-auto">
+              <div className="border border-amber-800/25 dark:border-amber-400/20 rounded-xl overflow-x-auto max-h-80 overflow-y-auto">
                 <table className="w-full text-right border-collapse text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                  <thead className="sticky top-0 z-10 bg-[#f6efe1] dark:bg-[#1a0d30] text-purple-950 dark:text-amber-200 border-b border-amber-800/20 dark:border-amber-400/20">
                     <tr>
                       <th className="py-2.5 px-3 w-8">ייבא</th>
                       <th className="py-2.5 px-2">שם פרטי</th>
@@ -645,14 +645,14 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                       <th className="py-2.5 px-3">מקור ביומן</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-amber-800/12 dark:divide-amber-400/12">
                     {filteredCandidates.map((c) => (
                       <tr
                         key={c.tempId}
                         className={
                           c.selected
-                            ? 'bg-white dark:bg-slate-900'
-                            : 'bg-slate-50/60 dark:bg-slate-950/60 opacity-60'
+                            ? 'bg-[#fffdf8] dark:bg-[#160b29]'
+                            : 'bg-[#f8f2e6]/70 dark:bg-[#10071e]/70 opacity-60'
                         }
                       >
                         <td className="py-2 px-3">
@@ -800,8 +800,8 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
               </div>
 
               {/* Destination & Google Calendar Direct Link Settings */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+              <div className="p-4 rounded-xl surface-inset space-y-3">
+                <div className="text-xs font-semibold text-purple-950 dark:text-amber-100">
                   יעד הייבוא
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -810,16 +810,16 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                     onClick={() => setTargetMode('new')}
                     className={`flex items-start gap-2.5 p-3 rounded-lg border text-right transition-colors cursor-pointer ${
                       targetMode === 'new'
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                        ? 'border-purple-900 bg-[#fcf3de] dark:border-amber-400 dark:bg-[#2a154a]'
+                        : 'border-amber-800/20 dark:border-amber-400/15 bg-[#fffdf8] dark:bg-[#150a26]'
                     }`}
                   >
-                    <FolderPlus size={16} className="text-blue-700 dark:text-blue-400 mt-0.5 shrink-0" />
+                    <FolderPlus size={16} className="text-purple-900 dark:text-amber-300 mt-0.5 shrink-0" />
                     <div>
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      <div className="text-xs font-semibold text-purple-950 dark:text-amber-50">
                         צור רשימה חדשה לאירועים אלה
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-stone-600 dark:text-purple-200/70 mt-0.5">
                         מומלץ במיוחד לניהול ועריכה ישירה של יומן גוגל מיובא
                       </div>
                     </div>
@@ -830,16 +830,16 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                     onClick={() => setTargetMode('current')}
                     className={`flex items-start gap-2.5 p-3 rounded-lg border text-right transition-colors cursor-pointer ${
                       targetMode === 'current'
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                        ? 'border-purple-900 bg-[#fcf3de] dark:border-amber-400 dark:bg-[#2a154a]'
+                        : 'border-amber-800/20 dark:border-amber-400/15 bg-[#fffdf8] dark:bg-[#150a26]'
                     }`}
                   >
-                    <CheckCircle2 size={16} className="text-blue-700 dark:text-blue-400 mt-0.5 shrink-0" />
+                    <CheckCircle2 size={16} className="text-purple-900 dark:text-amber-300 mt-0.5 shrink-0" />
                     <div>
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      <div className="text-xs font-semibold text-purple-950 dark:text-amber-50">
                         הוסף לרשימה הפעילה: {activeList.name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-stone-600 dark:text-purple-200/70 mt-0.5">
                         שמות תואמים יעודכנו ללא כפילויות
                       </div>
                     </div>
@@ -848,7 +848,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
 
                 {targetMode === 'new' && (
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
                       שם הרשימה החדשה
                     </label>
                     <input
@@ -857,22 +857,22 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                       onChange={(e) => setNewListName(e.target.value)}
                       maxLength={100}
                       placeholder="שם הרשימה"
-                      className="w-full sm:w-80 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      className="w-full sm:w-80 px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                     />
                   </div>
                 )}
 
                 {activeTab === 'google' && isSelectedCalendarWritable && (
-                  <label className="flex items-start gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <label className="flex items-start gap-2.5 pt-2 border-t border-amber-800/15 dark:border-amber-400/15 text-xs text-stone-700 dark:text-purple-100 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={linkToGoogleCal}
                       onChange={(e) => setLinkToGoogleCal(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      className="mt-0.5 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                     />
                     <span className="leading-relaxed">
                       <span className="font-semibold inline-flex items-center gap-1">
-                        <Link2 size={13} className="text-blue-700 dark:text-blue-400" />
+                        <Link2 size={13} className="text-purple-900 dark:text-amber-300" />
                         קשר רשימה זו לעריכה ישירה של היומן &quot;{selectedCalendarObj?.summary}&quot;:
                       </span>{' '}
                       לאחר עריכת האירועים באתר ולחיצה על &quot;סנכרן ליומן גוגל&quot;, השינויים יעדכנו ויחליפו את האירועים המקוריים ביומן Google ללא כפילויות.
@@ -884,12 +884,12 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
           )}
 
           {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-amber-800/15 dark:border-amber-400/15">
             <button
               type="button"
               disabled={isImporting}
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#efe7d6] dark:bg-[#24133e] text-stone-700 dark:text-purple-100 cursor-pointer"
             >
               ביטול
             </button>
@@ -898,7 +898,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                 type="button"
                 disabled={isImporting || selectedCount === 0}
                 onClick={() => void handleExecuteImport()}
-                className="px-5 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white cursor-pointer disabled:opacity-50"
+                className="royal-cta-btn px-5 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
               >
                 {isImporting
                   ? 'מייבא אירועים...'

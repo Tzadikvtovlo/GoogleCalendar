@@ -223,11 +223,11 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
     <div className="space-y-5">
       <div className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold font-display text-purple-950 dark:text-[#fef9eb]">
             תבניות ונוסחים לאירועי היומן
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            התאימו אישית את המלל שיופיע ביומן גוגל ובקבצי ICS עבור רשימת "{list.name}" תוך שילוב משתנים אוטומטיים.
+          <p className="text-sm text-stone-600 dark:text-purple-200/75 mt-1">
+            התאימו אישית את המלל שיופיע ביומן גוגל ובקבצי ICS עבור רשימת &quot;{list.name}&quot; תוך שילוב משתנים אוטומטיים.
           </p>
         </div>
 
@@ -235,7 +235,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
           type="button"
           disabled={isSaving}
           onClick={() => void handleSave()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+          className="royal-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
         >
           {savedToast ? <Check size={16} /> : null}
           <span>{savedToast ? 'התבניות נשמרו' : isSaving ? 'שומר...' : 'שמור תבניות'}</span>
@@ -254,12 +254,18 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                 onClick={() => setActiveKey(sec.key)}
                 className={`w-full text-right p-3 rounded-xl border transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-sky-50/90 dark:bg-blue-950/55 border-sky-200/80 dark:border-blue-800/60 text-blue-800 dark:text-blue-200'
-                    : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
+                    ? 'bg-purple-950 text-amber-100 border-amber-500/45 dark:bg-[#2d1452] dark:border-amber-400/45 dark:text-amber-200 shadow-xs'
+                    : 'border-transparent text-stone-700 dark:text-purple-100/85 hover:bg-amber-50/70 dark:hover:bg-purple-900/30'
                 }`}
               >
                 <div className="text-sm font-semibold">{sec.label}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <div
+                  className={`text-xs mt-0.5 ${
+                    isActive
+                      ? 'text-amber-200/85 dark:text-amber-100/75'
+                      : 'text-stone-500 dark:text-purple-200/65'
+                  }`}
+                >
                   {sec.subtitle}
                 </div>
               </button>
@@ -271,17 +277,17 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
         <div className="lg:col-span-8 surface-card rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="text-base font-bold text-purple-950 dark:text-[#fef9eb]">
                 עריכת נוסח: {currentSection.label}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-purple-200/70 mt-0.5">
                 {currentSection.subtitle}
               </p>
             </div>
             <button
               type="button"
               onClick={handleResetOne}
-              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-purple-200/75 hover:text-purple-900 dark:hover:text-amber-300 cursor-pointer"
             >
               <RotateCcw size={13} />
               <span>אפס לברירת מחדל</span>
@@ -290,7 +296,7 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 כותרת האירוע ביומן
               </label>
               <input
@@ -307,12 +313,12 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                     },
                   }))
                 }
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 תיאור מפורט באירוע
               </label>
               <textarea
@@ -329,14 +335,14 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                     },
                   }))
                 }
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
               />
             </div>
           </div>
 
           {/* Clickable Variable Tokens */}
           <div className="space-y-2">
-            <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
               לחצו להוספת משתנה ל{focusedField === 'title' ? 'כותרת' : 'תיאור'}:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -345,11 +351,11 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
                   key={t.token}
                   type="button"
                   onClick={() => handleInsertToken(t.token)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-blue-600 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#140a24] hover:border-purple-800 dark:hover:border-amber-400 text-purple-950 dark:text-amber-100 transition-colors cursor-pointer"
                   title={`דוגמה: ${t.example}`}
                 >
                   <span className="font-medium">{t.label}</span>
-                  <span className="text-slate-400 mr-1.5 font-mono-num" dir="ltr">
+                  <span className="text-stone-400 dark:text-purple-300/60 mr-1.5 font-mono-num" dir="ltr">
                     {t.token}
                   </span>
                 </button>
@@ -359,13 +365,13 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
 
           {/* Live Preview */}
           <div className="surface-inset p-4 rounded-xl space-y-1.5">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
               תצוגה מקדימה חיה ביומן גוגל
             </div>
-            <div className="text-base font-semibold text-slate-900 dark:text-white">
+            <div className="text-base font-semibold text-purple-950 dark:text-amber-50">
               {renderedPreviewTitle || '—'}
             </div>
-            <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <div className="text-sm text-stone-700 dark:text-purple-100/80 leading-relaxed">
               {renderedPreviewDesc || '—'}
             </div>
           </div>

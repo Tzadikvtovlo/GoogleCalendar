@@ -11,17 +11,17 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
   onBackHome,
 }) => {
   return (
-    <div className="space-y-6 text-slate-700 dark:text-slate-300 leading-relaxed">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-6 text-stone-700 dark:text-purple-100/85 leading-relaxed">
+      <div className="border-b border-amber-800/20 dark:border-amber-400/20 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-blue-700 dark:text-blue-400 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 text-purple-900 dark:text-amber-300 text-xs font-semibold">
             <ShieldCheck size={16} />
             <span>שקיפות ואבטחת מידע</span>
           </div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold font-display text-purple-950 dark:text-[#fef9eb]">
             מדיניות פרטיות / Privacy Policy
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-stone-500 dark:text-purple-200/70">
             מערכת &quot;לוח עברי ליומן גוגל&quot; · עדכון אחרון: דצמבר 2026
           </p>
         </div>
@@ -33,7 +33,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
               e.preventDefault();
               onBackHome();
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white transition-colors"
+            className="royal-cta-btn inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg"
           >
             <ArrowRight size={15} />
             <span>חזרה לאפליקציה</span>
@@ -42,12 +42,12 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
           1. כללי ואיסוף מידע בהתחברות (Google Sign-In)
         </h2>
         <p className="text-sm">
           בעת התחברות לאתר באמצעות Google Sign-In, המערכת מבקשת אך ורק פרטי זהות בסיסיים (
-          <code className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800" dir="ltr">
+          <code className="text-xs px-1.5 py-0.5 rounded bg-[#efe7d6] dark:bg-[#24133e]" dir="ltr">
             openid, email, profile
           </code>
           ): שם תצוגה, כתובת אימייל ומזהה משתמש ייחודי. פרטים אלו משמשים לזיהוי החשבון שלך ולהפרדה מוחלטת של הרשימות והאירועים שלך משל משתמשים אחרים.
@@ -55,7 +55,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
           2. שמירת נתונים ואבטחה (Cloud Firestore)
         </h2>
         <p className="text-sm">
@@ -64,7 +64,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
           3. הרשאות סנכרון ליומן Google (Google Calendar API)
         </h2>
         <p className="text-sm">
@@ -76,14 +76,14 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
           4. שליטה בנתונים, מחיקה ויצירת קשר
         </h2>
         <p className="text-sm">
           ניתן למחוק רשימות או אירועים בכל עת מתוך הממשק, לכבות קישורי שיתוף ציבוריים, וכן לבטל את הרשאות הגישה של האפליקציה דרך הגדרות האבטחה של חשבון Google שלך. לשאלות או בקשות למחיקת פרופיל, ניתן לפנות לכתובת:{' '}
           <a
             href="mailto:q9411aa@gmail.com"
-            className="text-blue-700 dark:text-blue-400 underline font-medium"
+            className="text-purple-900 dark:text-amber-300 underline font-medium"
             dir="ltr"
           >
             q9411aa@gmail.com
@@ -94,9 +94,9 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
 
       <section
         dir="ltr"
-        className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-400"
+        className="p-4 rounded-xl surface-inset space-y-2 text-xs text-stone-600 dark:text-purple-200/75"
       >
-        <div className="font-semibold text-slate-800 dark:text-slate-200">
+        <div className="font-semibold text-purple-950 dark:text-amber-100">
           English Summary — Privacy Policy &amp; Google API Limited Use Disclosure
         </div>
         <p>
@@ -104,7 +104,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
         </p>
         <p>
           Use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. For support or data deletion requests, contact{' '}
-          <a href="mailto:q9411aa@gmail.com" className="underline text-blue-700 dark:text-blue-400">
+          <a href="mailto:q9411aa@gmail.com" className="underline text-purple-900 dark:text-amber-300">
             q9411aa@gmail.com
           </a>
           .
@@ -124,17 +124,17 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ open, on
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
       aria-label="מדיניות פרטיות"
     >
-      <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl p-6 relative">
+      <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto surface-modal rounded-2xl p-6 relative">
         <button
           type="button"
           onClick={onClose}
           aria-label="סגור"
-          className="absolute top-4 left-4 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+          className="absolute top-4 left-4 p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-lg cursor-pointer"
         >
           <X size={18} />
         </button>

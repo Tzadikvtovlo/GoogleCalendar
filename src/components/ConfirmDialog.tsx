@@ -30,42 +30,42 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4">
+      <div className="w-full max-w-md surface-modal rounded-2xl p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                 variant === 'danger'
                   ? 'bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400'
-                  : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400'
+                  : 'bg-[#fcf3dc] dark:bg-[#2a154a] text-purple-900 dark:text-amber-300'
               }`}
             >
               <AlertCircle size={18} />
             </div>
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-lg font-semibold text-purple-950 dark:text-amber-50">
               {title}
             </h3>
           </div>
           <button
             onClick={onCancel}
             disabled={isBusy}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md transition-colors cursor-pointer"
+            className="p-1.5 text-stone-400 hover:text-purple-950 dark:hover:text-amber-200 rounded-md transition-colors cursor-pointer"
             aria-label="סגור"
           >
             <X size={18} />
           </button>
         </div>
 
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-sm text-stone-600 dark:text-purple-100/80 leading-relaxed">
           {description}
         </p>
 
         {details && details.length > 0 && (
-          <ul className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1.5 max-h-40 overflow-y-auto">
+          <ul className="text-xs text-stone-600 dark:text-purple-100/80 surface-inset rounded-lg p-3 space-y-1.5 max-h-40 overflow-y-auto">
             {details.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
@@ -76,7 +76,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button
             onClick={onCancel}
             disabled={isBusy}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-stone-700 dark:text-purple-100 bg-[#efe7d6] dark:bg-[#24133e] hover:bg-[#e5dac2] dark:hover:bg-[#311b52] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             {cancelLabel}
           </button>
@@ -86,7 +86,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
               variant === 'danger'
                 ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500'
+                : 'royal-cta-btn'
             }`}
           >
             {isBusy ? 'מבצע...' : confirmLabel}

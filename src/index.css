@@ -1,19 +1,29 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-sans: 'Tahoma', 'Heebo', sans-serif;
+  --font-mono: 'Tahoma', 'Heebo', sans-serif;
+}
+
 @layer base {
   :root {
     color-scheme: light;
-    --font-display: 'Frank Ruhl Libre', 'Heebo', serif;
-    --font-sans: 'Heebo', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Frank Ruhl Libre', 'Tahoma', serif;
+    --font-sans: 'Tahoma', 'Heebo', sans-serif;
+    --font-mono: 'Tahoma', 'Heebo', sans-serif;
   }
 
   .dark {
     color-scheme: dark;
   }
 
-  html {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
@@ -31,7 +41,7 @@
   }
 
   .font-mono-num {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 
@@ -53,8 +63,8 @@
   select:focus-visible,
   textarea:focus-visible {
     outline: none;
-    border-color: #1d4ed8;
-    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    border-color: #6d28d9;
+    box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
   }
 
   .dark input[type="text"]:focus-visible,
@@ -63,100 +73,224 @@
   .dark input[type="email"]:focus-visible,
   .dark select:focus-visible,
   .dark textarea:focus-visible {
-    border-color: #60a5fa;
-    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+    border-color: #eab308;
+    box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.22);
   }
 
   input[type="checkbox"] {
-    accent-color: #1d4ed8;
+    accent-color: #5b21b6;
     width: 15px;
     height: 15px;
   }
 
   .dark input[type="checkbox"] {
-    accent-color: #60a5fa;
+    accent-color: #eab308;
   }
 }
 
-/* Light theme: Alabaster & Skylight Sapphire with whisper-soft warm gilt glow */
+/* Light theme: Bold Brushed Royal Gold leaf with Deep Imperial Plum depth */
 .app-canvas {
-  background-color: #f3f6fb;
+  background-color: #e6bf5e;
   background-image:
-    radial-gradient(ellipse 75% 52% at 88% -8%, rgba(217, 155, 58, 0.11), transparent 66%),
-    radial-gradient(ellipse 78% 55% at 12% -4%, rgba(29, 78, 216, 0.095), transparent 68%),
-    radial-gradient(ellipse 65% 45% at 50% 105%, rgba(14, 165, 233, 0.065), transparent 72%),
-    linear-gradient(180deg, #f8fafd 0%, #f1f5fb 52%, #f4f6fa 100%);
+    radial-gradient(ellipse 74% 50% at 14% 8%, rgba(255, 250, 224, 0.72), transparent 58%),
+    radial-gradient(ellipse 68% 52% at 88% 12%, rgba(88, 28, 135, 0.14), transparent 60%),
+    radial-gradient(ellipse 82% 58% at 50% 98%, rgba(168, 112, 16, 0.34), transparent 68%),
+    linear-gradient(135deg, #f3dc96 0%, #e4bc58 28%, #fae9b2 52%, #dfb044 76%, #ca9328 100%);
   background-attachment: fixed;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Dark theme: Celestial Midnight Slate with deep sapphire & restrained starlight gold */
+/* Dark theme: Imperial Night Aubergine Velvet with Burnished 24k Gold glow */
 .dark .app-canvas {
-  background-color: #080e1c;
+  background-color: #0e041b;
   background-image:
-    radial-gradient(ellipse 72% 50% at 88% -8%, rgba(245, 158, 11, 0.075), transparent 66%),
-    radial-gradient(ellipse 78% 55% at 12% -4%, rgba(59, 130, 246, 0.15), transparent 68%),
-    radial-gradient(ellipse 65% 45% at 50% 105%, rgba(14, 165, 233, 0.06), transparent 72%),
-    linear-gradient(180deg, #0b1326 0%, #080e1c 58%, #070c18 100%);
+    radial-gradient(ellipse 72% 48% at 88% 6%, rgba(234, 179, 8, 0.22), transparent 60%),
+    radial-gradient(ellipse 74% 52% at 12% 14%, rgba(109, 40, 217, 0.28), transparent 62%),
+    radial-gradient(ellipse 78% 50% at 50% 100%, rgba(180, 122, 18, 0.16), transparent 68%),
+    linear-gradient(145deg, #160729 0%, #0d0418 48%, #1a0b2e 82%, #120620 100%);
   background-attachment: fixed;
 }
 
-/* Primary frosted structural card surface */
+/* Primary porcelain structural card surface anchored against Royal Gold */
 .surface-card {
-  background-color: rgba(255, 255, 255, 0.93);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background-color: rgba(255, 252, 246, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(154, 102, 14, 0.40);
   box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 12px 30px -14px rgba(30, 58, 138, 0.10);
+    inset 0 1px 0 rgba(255, 248, 218, 0.95),
+    0 4px 12px rgba(78, 46, 4, 0.10),
+    0 18px 36px -14px rgba(59, 7, 100, 0.16);
   transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .dark .surface-card {
-  background-color: rgba(15, 23, 42, 0.88);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(148, 163, 184, 0.17);
+  background-color: rgba(20, 10, 36, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(234, 184, 72, 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    0 12px 32px -12px rgba(0, 0, 0, 0.58);
+    inset 0 1px 0 rgba(250, 220, 130, 0.16),
+    0 16px 38px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* Unified modal card finish */
+.surface-modal {
+  background-color: rgba(255, 253, 248, 0.98);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(154, 102, 14, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 218, 0.95),
+    0 24px 60px -15px rgba(46, 16, 101, 0.28);
+}
+
+.dark .surface-modal {
+  background-color: rgba(20, 10, 36, 0.97);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(234, 184, 72, 0.40);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 222, 140, 0.18),
+    0 28px 68px -14px rgba(0, 0, 0, 0.85);
 }
 
 /* Recessed inner panel surface */
 .surface-inset {
-  background-color: rgba(241, 245, 251, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  background-color: rgba(249, 241, 219, 0.88);
+  border: 1px solid rgba(168, 114, 22, 0.28);
 }
 
 .dark .surface-inset {
-  background-color: rgba(9, 15, 30, 0.72);
-  border: 1px solid rgba(71, 85, 105, 0.42);
+  background-color: rgba(13, 6, 25, 0.82);
+  border: 1px solid rgba(224, 174, 68, 0.24);
 }
 
-/* Accent sapphire & gold showcase panel (used on Landing live calendar preview header) */
-.celestial-header {
-  background: linear-gradient(135deg, #172554 0%, #1e3a8a 58%, #1d4ed8 100%);
+/* Matte-to-Sparkling Royal Gold Leaf Hero / Highlight Card */
+.gold-matte-card {
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(255, 252, 226, 0.85), transparent 44%),
+    radial-gradient(circle at 86% 84%, rgba(168, 106, 10, 0.24), transparent 52%),
+    linear-gradient(135deg, #f3da8e 0%, #faeac0 34%, #e8be56 68%, #d69f30 100%);
+  background-size: 160% 160%;
+  background-position: 0% 50%;
+  border: 1px solid rgba(146, 94, 10, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 232, 0.95),
+    0 20px 42px -14px rgba(104, 64, 8, 0.30);
+  transition: background-position 0.65s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+.gold-matte-card:hover {
+  background-position: 100% 50%;
+}
+
+.dark .gold-matte-card {
+  background-image:
+    radial-gradient(circle at 16% 16%, rgba(250, 210, 102, 0.22), transparent 46%),
+    radial-gradient(circle at 88% 84%, rgba(124, 58, 237, 0.24), transparent 55%),
+    linear-gradient(135deg, #1b0a32 0%, #2a124a 52%, #1d0936 100%);
+  background-size: 160% 160%;
+  background-position: 0% 50%;
+  border: 1px solid rgba(234, 184, 70, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 222, 138, 0.24),
+    0 22px 46px -14px rgba(0, 0, 0, 0.78);
+}
+
+/* Deep Royal Purple panel accented with gilded edge */
+.royal-plum-surface {
+  background:
+    radial-gradient(circle at 85% 18%, rgba(246, 214, 128, 0.28), transparent 45%),
+    linear-gradient(135deg, #21053f 0%, #3b0d6c 52%, #581c87 100%);
+  color: #fffdf7;
+  border-bottom: 1px solid rgba(238, 194, 86, 0.50);
+}
+
+.dark .royal-plum-surface {
+  background:
+    radial-gradient(circle at 85% 18%, rgba(246, 214, 128, 0.24), transparent 45%),
+    linear-gradient(135deg, #16042b 0%, #2d0a55 52%, #431475 100%);
+  color: #fefce8;
+  border-bottom: 1px solid rgba(238, 194, 86, 0.44);
+}
+
+/* Matte-to-Sparkling Gold Metallic Foil CTA / Accent Strip */
+.gold-foil-btn {
+  background-image: linear-gradient(
+    125deg,
+    #a87416 0%,
+    #d4a134 25%,
+    #fce79c 50%,
+    #cf9627 75%,
+    #8f600f 100%
+  );
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  color: #1c0433;
+  border: 1px solid rgba(255, 245, 200, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 232, 0.82),
+    0 5px 16px -4px rgba(134, 88, 12, 0.52);
+  transition: background-position 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.gold-foil-btn:hover:not(:disabled) {
+  background-position: 100% 50%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 235, 0.95),
+    0 8px 22px -4px rgba(196, 140, 28, 0.65);
+}
+
+/* Primary Royal Purple CTA with fine gold sheen border */
+.royal-cta-btn {
+  background-image: linear-gradient(135deg, #4c1d95 0%, #581c87 55%, #3b0764 100%);
   color: #ffffff;
+  border: 1px solid rgba(242, 200, 96, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.28),
+    0 4px 12px -3px rgba(59, 7, 100, 0.48);
+  transition: filter 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.dark .celestial-header {
-  background: linear-gradient(135deg, #0f1b3d 0%, #172b5e 58%, #1e3a8a 100%);
-  color: #f8fafc;
+.royal-cta-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.40),
+    0 6px 18px -4px rgba(88, 28, 135, 0.58);
 }
 
-/* Official Google Sign-In button styling */
+.dark .royal-cta-btn {
+  background-image: linear-gradient(135deg, #6d28d9 0%, #5b21b6 55%, #4c1d95 100%);
+  color: #fffdf7;
+  border: 1px solid rgba(244, 206, 108, 0.52);
+}
+
+/* Thin matte-to-sparkling metallic gold divider rule */
+.gold-hairline {
+  height: 3px;
+  background-image: linear-gradient(
+    90deg,
+    #3b0764 0%,
+    #a87416 20%,
+    #fff0a6 50%,
+    #cf9524 80%,
+    #4c1d95 100%
+  );
+}
+
+/* Official Google Sign-In button styling tuned to Royal Ivory / Velvet Plum */
 .gsi-material-button {
   -moz-user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
   -webkit-appearance: none;
-  background-color: #ffffff;
+  background-color: #fffdf8;
   background-image: none;
-  border: 1px solid #cbd5e1;
+  border: 1px solid rgba(180, 136, 52, 0.45);
   border-radius: 10px;
   box-sizing: border-box;
-  color: #0f172a;
+  color: #1e0b36;
   cursor: pointer;
-  font-family: 'Heebo', sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
   height: 40px;
@@ -171,24 +305,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 6px rgba(59, 7, 100, 0.08);
 }
 
 .dark .gsi-material-button {
-  background-color: #1e293b;
-  border-color: #334155;
-  color: #f8fafc;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.35);
+  background-color: #1c1030;
+  border-color: rgba(226, 182, 84, 0.40);
+  color: #fef9e7;
+  box-shadow: inset 0 1px 0 rgba(250, 224, 150, 0.12), 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 
 .gsi-material-button:hover:not(:disabled) {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
+  background-color: #fbf5e6;
+  border-color: rgba(180, 136, 52, 0.8);
 }
 
 .dark .gsi-material-button:hover:not(:disabled) {
-  background-color: #273549;
-  border-color: #475569;
+  background-color: #271742;
+  border-color: rgba(242, 206, 118, 0.72);
 }
 
 .gsi-material-button:disabled {

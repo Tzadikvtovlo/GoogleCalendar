@@ -19,6 +19,7 @@ import {
   EventType,
   HebrewEventDoc,
 } from '../types/calendar';
+import { YearsAheadControl } from './YearsAheadControl';
 import {
   decodeEventNotes,
   formatHebrewDate,
@@ -160,10 +161,10 @@ export const EventsTable: React.FC<EventsTableProps> = ({
       <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold font-display text-purple-950 dark:text-[#fef9eb]">
               {list.name}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm text-stone-600 dark:text-purple-200/75 mt-1">
               {list.description ||
                 'ניהול תאריכים עבריים, חישוב גיל אוטומטי וסנכרון ליומן גוגל'}
               {list.lastSyncedIso && (
@@ -176,30 +177,17 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200">
-              <span>חישוב קדימה:</span>
-              <select
-                aria-label="טווח שנים לחישוב קדימה"
-                value={list.yearsAhead}
-                onChange={(e) => onUpdateYearsAhead(Number(e.target.value))}
-                className="bg-transparent font-mono-num font-semibold text-blue-700 dark:text-blue-400 focus:outline-none cursor-pointer"
-              >
-                {Array.from({ length: 30 }, (_, i) => i + 1).map((y) => (
-                  <option
-                    key={y}
-                    value={y}
-                    className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
-                  >
-                    {y} {y === 1 ? 'שנה' : 'שנים'}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <YearsAheadControl
+              value={list.yearsAhead}
+              onChange={onUpdateYearsAhead}
+              variant="inline"
+              ariaLabel="טווח שנים לחישוב קדימה"
+            />
 
             <button
               type="button"
               onClick={() => onOpenCalendarImport('ics')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#1d1033] text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/40 transition-colors whitespace-nowrap cursor-pointer"
             >
               <FileUp size={16} />
               <span>ייבוא יומן / ICS</span>
@@ -207,7 +195,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             <button
               type="button"
               onClick={onOpenExcelImport}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#1d1033] text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/40 transition-colors whitespace-nowrap cursor-pointer"
             >
               <FileSpreadsheet size={16} />
               <span>ייבוא מאקסל / Sheets</span>
@@ -215,7 +203,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             <button
               type="button"
               onClick={onAddEvent}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+              className="royal-cta-btn inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap cursor-pointer"
             >
               <Plus size={16} />
               <span>הוסף אירוע</span>
@@ -224,9 +212,9 @@ export const EventsTable: React.FC<EventsTableProps> = ({
         </div>
 
         {list.googleCalendarId && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-sky-50/80 dark:bg-blue-950/35 border border-sky-200/80 dark:border-blue-900/60 text-xs">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-              <Link2 size={14} className="text-blue-700 dark:text-blue-400 shrink-0" />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-[#fcf3dc]/90 dark:bg-[#24133e]/80 border border-amber-700/30 dark:border-amber-400/30 text-xs">
+            <div className="flex items-center gap-2 text-purple-950 dark:text-amber-100">
+              <Link2 size={14} className="text-purple-900 dark:text-amber-300 shrink-0" />
               <span>
                 רשימה זו מקושרת ישירות ליומן Google:{' '}
                 <strong className="font-semibold">
@@ -238,7 +226,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             <button
               type="button"
               onClick={onOpenGoogleSync}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-700 hover:bg-blue-800 text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="royal-cta-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>עדכן יומן Google עכשיו</span>
@@ -247,8 +235,8 @@ export const EventsTable: React.FC<EventsTableProps> = ({
         )}
 
         {/* Search & Filter Toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit overflow-x-auto max-w-full">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
+          <div className="flex items-center gap-1 p-1 bg-[#f1e9d8]/85 dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/15 rounded-lg w-fit overflow-x-auto max-w-full">
             {(
               [
                 { key: 'all', label: `הכל (${counts.all})` },
@@ -264,8 +252,8 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                 onClick={() => setTypeFilter(tab.key)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono-num ${
                   typeFilter === tab.key
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 shadow-xs font-semibold'
+                    : 'text-stone-700 dark:text-purple-200/80 hover:text-purple-950 dark:hover:text-amber-200'
                 }`}
               >
                 {tab.label}
@@ -288,14 +276,14 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             <div className="relative w-full md:w-64">
               <Search
                 size={15}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-purple-300/60 pointer-events-none"
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="חיפוש שם, תאריך או הערה..."
-                className="w-full pr-9 pl-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-600"
+                className="w-full pr-9 pl-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50 placeholder-stone-400 dark:placeholder-purple-300/50"
               />
             </div>
           </div>
@@ -309,23 +297,23 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="h-11 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse"
+                className="h-11 rounded-lg bg-[#f3ead9] dark:bg-[#22123c] animate-pulse"
               />
             ))}
           </div>
         ) : events.length === 0 ? (
           <div className="p-12 text-center space-y-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+            <h3 className="text-lg font-semibold text-purple-950 dark:text-amber-50">
               עדיין אין אירועים ברשימה זו
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+            <p className="text-sm text-stone-600 dark:text-purple-200/75 max-w-md mx-auto leading-relaxed">
               הוסיפו יום הולדת, יום נישואין או יום פטירה ראשון ידנית, או העלו קובץ אקסל / קישור Google Sheets עם מיפוי טורים מהיר.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={onAddEvent}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 text-white transition-colors cursor-pointer"
+                className="royal-cta-btn inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg cursor-pointer"
               >
                 <Plus size={16} />
                 <span>הוסף אירוע ראשון</span>
@@ -333,7 +321,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenCalendarImport('google')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/35 transition-colors cursor-pointer"
               >
                 <Calendar size={16} />
                 <span>ייבוא מיומן Google / ICS</span>
@@ -341,7 +329,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               <button
                 type="button"
                 onClick={onOpenExcelImport}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/35 transition-colors cursor-pointer"
               >
                 <FileSpreadsheet size={16} />
                 <span>ייבוא מאקסל / Sheets</span>
@@ -349,21 +337,21 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             </div>
           </div>
         ) : filteredRows.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="p-10 text-center text-sm text-stone-600 dark:text-purple-200/75">
             לא נמצאו אירועים התואמים לחיפוש או לסינון הנוכחי.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right border-collapse">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-100/75 dark:bg-slate-800/45 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <tr className="border-b border-amber-800/20 dark:border-amber-400/20 bg-[#f6efe1]/85 dark:bg-[#1a0d30]/90 text-xs font-semibold text-purple-950 dark:text-amber-200">
                   <th className="py-3 pr-4 pl-2 w-10">
                     <input
                       type="checkbox"
                       checked={allVisibleSelected}
                       onChange={toggleSelectAll}
                       aria-label="בחר הכל"
-                      className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                     />
                   </th>
                   <th className="py-3 px-3">שם וסוג</th>
@@ -374,7 +362,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                   <th className="py-3 pl-4 pr-3 text-left">פעולות</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/80 text-sm">
+              <tbody className="divide-y divide-amber-800/12 dark:divide-amber-400/12 text-sm">
                 {filteredRows.map(
                   ({
                     event,
@@ -392,17 +380,17 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                       nextOcc.daysFromToday <= 14;
                     const typeTextTone =
                       event.eventType === 'birthday'
-                        ? 'text-blue-700 dark:text-blue-400'
+                        ? 'text-purple-900 dark:text-purple-300'
                         : event.eventType === 'anniversary'
-                        ? 'text-amber-700 dark:text-amber-400'
+                        ? 'text-amber-800 dark:text-amber-300'
                         : event.eventType === 'yahrzeit'
-                        ? 'text-indigo-700 dark:text-indigo-400'
-                        : 'text-slate-600 dark:text-slate-400';
+                        ? 'text-fuchsia-900 dark:text-fuchsia-300'
+                        : 'text-stone-600 dark:text-purple-200/70';
 
                     return (
                       <tr
                         key={event.id}
-                        className="hover:bg-sky-50/55 dark:hover:bg-slate-800/45 transition-colors"
+                        className="hover:bg-amber-50/60 dark:hover:bg-purple-900/25 transition-colors"
                       >
                         <td className="py-3 pr-4 pl-2">
                           <input
@@ -410,15 +398,15 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                             checked={selectedIds.has(event.id)}
                             onChange={() => toggleSelectOne(event.id)}
                             aria-label={`בחר את ${fullName}`}
-                            className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                            className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                           />
                         </td>
 
                         <td className="py-3 px-3">
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                          <div className="font-medium text-purple-950 dark:text-amber-50">
                             {fullName}
                           </div>
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-purple-200/70 mt-0.5">
                             <span className={`font-medium ${typeTextTone}`}>
                               {EVENT_TYPE_LABELS[event.eventType]}
                             </span>
@@ -434,10 +422,10 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         </td>
 
                         <td className="py-3 px-3">
-                          <div className="text-slate-900 dark:text-slate-100 font-medium">
+                          <div className="text-purple-950 dark:text-amber-50 font-medium">
                             {sourceHebFormatted}
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
+                          <div className="text-xs text-stone-500 dark:text-purple-200/65 font-mono-num mt-0.5">
                             {event.gregDay > 0 && event.gregMonth > 0
                               ? `${String(event.gregDay).padStart(2, '0')}/${String(
                                   event.gregMonth
@@ -452,14 +440,14 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         <td className="py-3 px-3">
                           {nextOcc ? (
                             <div>
-                              <div className="font-mono-num font-medium text-slate-900 dark:text-slate-100">
+                              <div className="font-mono-num font-medium text-purple-950 dark:text-amber-50">
                                 {nextOcc.gregorianFormatted}
                               </div>
                               <div
                                 className={`text-xs mt-0.5 font-mono-num ${
                                   isSoon
-                                    ? 'text-blue-700 dark:text-blue-400 font-semibold'
-                                    : 'text-slate-500 dark:text-slate-400'
+                                    ? 'text-purple-900 dark:text-amber-300 font-semibold'
+                                    : 'text-stone-500 dark:text-purple-200/65'
                                 }`}
                               >
                                 {formatCountdown(nextOcc.daysFromToday)} ·{' '}
@@ -474,26 +462,28 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         <td className="py-3 px-3 font-mono-num">
                           {nextOcc && nextOcc.age !== null ? (
                             <div>
-                              <div className="text-slate-900 dark:text-slate-100 font-medium">
+                              <div className="text-purple-950 dark:text-amber-50 font-medium">
                                 שנה {nextOcc.age} ({nextOcc.ageHebrew})
                               </div>
                               {mLabel && (
-                                <div className="text-xs font-sans font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                                <div className="text-xs font-sans font-semibold text-amber-800 dark:text-amber-300 mt-0.5">
                                   {mLabel}
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400">ללא שנה</span>
+                            <span className="text-xs text-stone-400 dark:text-purple-300/45">
+                              ללא שנה
+                            </span>
                           )}
                         </td>
 
-                        <td className="py-3 px-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                        <td className="py-3 px-3 text-xs text-stone-600 dark:text-purple-200/75 space-y-1">
                           {showAdarPref && (
                             <div>{ADAR_PREFERENCE_LABELS[event.adarPreference]}</div>
                           )}
                           {hasCustomWording && (
-                            <div className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 font-medium">
+                            <div className="inline-flex items-center gap-1 text-purple-900 dark:text-amber-300 font-medium">
                               <Sparkles size={12} />
                               <span>ניסוח מותאם</span>
                             </div>
@@ -506,7 +496,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onEditEvent(event)}
-                              className="p-2 text-slate-500 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              className="p-2 text-stone-500 dark:text-purple-200/70 hover:text-purple-900 dark:hover:text-amber-300 rounded-lg hover:bg-amber-50 dark:hover:bg-purple-900/35 transition-colors cursor-pointer"
                               title="ערוך"
                             >
                               <Pencil size={15} />
@@ -514,7 +504,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteEvent(event)}
-                              className="p-2 text-slate-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              className="p-2 text-stone-500 dark:text-purple-200/70 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50/70 dark:hover:bg-red-950/35 transition-colors cursor-pointer"
                               title="מחק"
                             >
                               <Trash2 size={15} />
