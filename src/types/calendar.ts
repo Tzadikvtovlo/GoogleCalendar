@@ -1,7 +1,45 @@
 export type EventType = 'birthday' | 'anniversary' | 'yahrzeit' | 'unspecified';
+
 export type Gender = 'male' | 'female' | 'unspecified';
+
 export type AdarPreference = 'adar_b' | 'adar_a' | 'both';
+
 export type SourceCalendar = 'gregorian' | 'hebrew';
+
+export type ReminderTimingPreset =
+  | 'none'
+  | 'same_day_midnight'
+  | 'evening_before_21'
+  | 'evening_before_20'
+  | 'evening_before_18'
+  | 'afternoon_before_14'
+  | 'two_days_before_20'
+  | 'week_before_10';
+
+export interface ReminderSettings {
+  enabled: boolean;
+  preset: ReminderTimingPreset;
+  advanceBeforeShabbatChag: boolean;
+  erevShabbatChagHour: number; // 8..16 (e.g. 13 => 13:00 on Erev Shabbat/Chag)
+}
+
+export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
+  enabled: true,
+  preset: 'evening_before_20',
+  advanceBeforeShabbatChag: true,
+  erevShabbatChagHour: 13,
+};
+
+export const REMINDER_PRESET_LABELS: Record<ReminderTimingPreset, string> = {
+  none: 'ללא תזכורת אוטומטית',
+  evening_before_20: 'ערב קודם ב־20:00 (כניסת היום העברי — מומלץ)',
+  evening_before_21: 'ערב קודם ב־21:00',
+  evening_before_18: 'ערב קודם ב־18:00',
+  afternoon_before_14: 'צהרי היום שלפני (14:00)',
+  same_day_midnight: 'בחצות כניסת היום (00:00)',
+  two_days_before_20: 'יומיים קודם ב־20:00',
+  week_before_10: 'שבוע קודם ב־10:00',
+};
 
 export interface TemplatePair {
   title: string;
@@ -33,9 +71,11 @@ export interface EventListDoc {
   defaultAdarPreference: AdarPreference;
   milestones: MilestoneSettings;
   templates: EventTemplates;
+  reminderSettings?: ReminderSettings;
   googleCalendarId: string;
   googleCalendarSummary: string;
   lastSyncedIso: string;
+  lastSyncedHash?: string;
   shareEnabled: boolean;
   shareId: string;
   createdAt?: unknown;
@@ -67,6 +107,13 @@ export interface HebrewEventDoc {
 
 export type MilestoneType = 'chalakah' | 'batMitzvah' | 'barMitzvah' | null;
 
+export interface OccurrenceReminderInfo {
+  minutesBeforeMidnight: number;
+  shiftedForShabbatChag: boolean;
+  reminderDateLabel: string;
+  reminderIso: string;
+}
+
 export interface ComputedOccurrence {
   occurrenceKey: string;
   eventId: string;
@@ -86,6 +133,9 @@ export interface ComputedOccurrence {
   renderedTitle: string;
   renderedDescription: string;
   isAdarDuplicate?: boolean;
+  isShabbatOrChag?: boolean;
+  holyDayLabel?: string | null;
+  reminderInfo?: OccurrenceReminderInfo | null;
 }
 
 export interface UserProfileDoc {
@@ -120,31 +170,38 @@ export type ExcelColumnField =
 export const DEFAULT_TEMPLATES: EventTemplates = {
   birthday: {
     title: 'יום הולדת עברי שמח ל{{שם מלא}} ({{שנה}})',
-    description: 'מזל טוב ל{{שם פרטי}} {{שם משפחה}}, לרגל הגיעו לגיל {{שנה}} · תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
+    description:
+      'מזל טוב ל{{שם פרטי}} {{שם משפחה}}, {{לרגל_גיל}} {{שנה}} · תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
   },
   anniversary: {
     title: 'יום נישואין שמח ל{{שם מלא}} ({{שנה}})',
-    description: 'ברכות לרגל {{שנה}} שנות נישואין · תאריך עברי: {{תאריך_עברי}} · {{הערות}}',
+    description:
+      'ברכות לרגל {{שנה}} שנות נישואין · תאריך עברי: {{תאריך_עברי}} · {{הערות}}',
   },
   yahrzeit: {
     title: 'יארצייט — {{שם מלא}} (שנה {{שנה}})',
-    description: 'יום הזיכרון לפטירת {{שם מלא}} · תאריך עברי: {{תאריך_עברי}} · {{הערות}}',
+    description:
+      'יום הזיכרון לפטירת {{שם מלא}} · תאריך עברי: {{תאריך_עברי}} · {{הערות}}',
   },
   unspecified: {
     title: '{{שם מלא}}',
-    description: 'תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
+    description:
+      'תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
   },
   chalakah: {
     title: 'חלאקה ל{{שם פרטי}} {{שם משפחה}} — גיל 3!',
-    description: 'מזל טוב לחגיגת החלאקה של {{שם מלא}} בגיל {{שנה}} ({{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
+    description:
+      'מזל טוב לחגיגת החלאקה של {{שם מלא}} בגיל {{שנה}} ({{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
   },
   batMitzvah: {
     title: 'בת מצווה ל{{שם פרטי}} {{שם משפחה}} — גיל 12!',
-    description: 'מזל טוב לרגל הגיעה למצוות של {{שם מלא}} (גיל {{שנה}}, {{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
+    description:
+      'מזל טוב לרגל הגיעה למצוות של {{שם מלא}} (גיל {{שנה}}, {{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
   },
   barMitzvah: {
     title: 'בר מצווה ל{{שם פרטי}} {{שם משפחה}} — גיל 13!',
-    description: 'מזל טוב לרגל הגיעו למצוות של {{שם מלא}} (גיל {{שנה}}, {{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
+    description:
+      'מזל טוב לרגל הגיעו למצוות של {{שם מלא}} (גיל {{שנה}}, {{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
   },
 };
 
@@ -154,6 +211,9 @@ export const TEMPLATE_TOKENS: { token: string; label: string; example: string }[
   { token: '{{שם מלא}}', label: 'שם מלא', example: 'יוסי כהן' },
   { token: '{{שנה}}', label: 'גיל / מספר שנים', example: '13' },
   { token: '{{גיל_באותיות}}', label: 'גיל בגימטריה', example: 'י״ג' },
+  { token: '{{לרגל_גיל}}', label: 'ניסוח גיל לפי מגדר', example: 'לרגל הגיעו/הגיעה לגיל' },
+  { token: '{{הגיעו}}', label: 'הגיעו / הגיעה', example: 'הגיעו' },
+  { token: '{{בן_בת}}', label: 'בן / בת', example: 'בן' },
   { token: '{{תאריך_עברי}}', label: 'תאריך עברי', example: 'ט״ו באדר תשפ״ז' },
   { token: '{{תאריך_מקור}}', label: 'תאריך לידה/מקור', example: 'ט״ו באדר תשע״ד' },
   { token: '{{פרשה}}', label: 'פרשת השבוע', example: 'תצווה' },
