@@ -258,11 +258,11 @@ service cloud.firestore {
         && (
           incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'description', 'yearsAhead', 'defaultAdarPreference',
-            'milestones', 'templates', 'updatedAt'
+            'milestones', 'templates', 'reminderSettings', 'updatedAt'
           ])
           ||
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'googleCalendarId', 'googleCalendarSummary', 'lastSyncedIso', 'updatedAt'
+            'googleCalendarId', 'googleCalendarSummary', 'lastSyncedIso', 'lastSyncedHash', 'updatedAt'
           ])
           ||
           incoming().diff(existing()).affectedKeys().hasOnly([
