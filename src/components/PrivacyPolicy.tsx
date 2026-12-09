@@ -43,44 +43,48 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
 
       <section className="space-y-2">
         <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
-          1. כללי ואיסוף מידע בהתחברות (Google Sign-In)
+          1. גישה לנתונים ואיסוף מידע בהתחברות (Data Access)
         </h2>
         <p className="text-sm">
-          בעת התחברות לאתר באמצעות Google Sign-In, המערכת מבקשת אך ורק פרטי זהות בסיסיים (
+          בעת התחברות מרצון לאתר באמצעות Google Sign-In, המערכת מבקשת אך ורק פרטי זהות בסיסיים (
           <code className="text-xs px-1.5 py-0.5 rounded bg-[#efe7d6] dark:bg-[#24133e]" dir="ltr">
             openid, email, profile
           </code>
-          ): שם תצוגה, כתובת אימייל ומזהה משתמש ייחודי. פרטים אלו משמשים לזיהוי החשבון שלך ולהפרדה מוחלטת של הרשימות והאירועים שלך משל משתמשים אחרים.
+          ): שם תצוגה, כתובת אימייל ומזהה משתמש ייחודי. פרטים אלו משמשים לזיהוי החשבון שלך ולהפרדה מוחלטת של הרשימות והאירועים שלך משל משתמשים אחרים. המערכת אינה אוספת נתונים מצרפיים או אנונימיים מחשבון Google.
         </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
-          2. שמירת נתונים ואבטחה (Cloud Firestore)
+          2. הגנת נתונים ושמירה בענן (Data Protection &amp; Storage)
         </h2>
         <p className="text-sm">
-          רשימות האירועים, התאריכים העבריים והתבניות שאתה יוצר נשמרים במסד הנתונים Cloud Firestore של Google Firebase תחת המזהה האישי שלך בלבד. חוקי האבטחה של השרת אוכפים שרק המשתמש המחובר יכול לצפות, לערוך או למחוק את הנתונים שלו. אם תבחר באופן יזום להפעיל &quot;קישור צפייה ציבורי&quot; לרשימה מסוימת, יישמר עותק קריאה בלבד של אותה רשימה תחת מזהה אקראי.
+          כל התקשורת בין הדפדפן, שרתי Google ומסד הנתונים מוצפנת בתעבורה (HTTPS/TLS). רשימות האירועים, התאריכים העבריים והתבניות שאתה יוצר נשמרים ב־Cloud Firestore של Google Firebase תחת המזהה האישי שלך בלבד, עם חוקי אבטחה בשרת האוכפים שרק המשתמש המחובר יכול לצפות, לערוך או למחוק את נתוניו. אם תבחר באופן יזום להפעיל &quot;קישור צפייה ציבורי&quot; לרשימה מסוימת, יישמר עותק קריאה בלבד של פריטי התצוגה של אותה רשימה תחת מזהה אקראי.
         </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
-          3. הרשאות סנכרון ליומן Google (Google Calendar API)
+          3. הרשאות יומן Google, שימוש מוגבל ואי־שיתוף (Google Calendar &amp; Limited Use)
         </h2>
         <p className="text-sm">
-          הרשאות הגישה ליומן Google (צפייה ברשימת היומנים, יצירת יומן משני וניהול אירועים) אינן מבוקשות בעת ההתחברות הרגילה לאתר, אלא אך ורק כאשר המשתמש בוחר ללחוץ על &quot;סנכרן ליומן גוגל&quot; ומאשר זאת במפורש.
+          הרשאות הגישה ליומן Google (
+          <code className="text-xs px-1.5 py-0.5 rounded bg-[#efe7d6] dark:bg-[#24133e]" dir="ltr">
+            calendar.calendarlist.readonly, calendar.calendars, calendar.events
+          </code>
+          ) אינן מבוקשות בעת ההתחברות הרגילה לאתר, אלא אך ורק כאשר המשתמש בוחר ללחוץ על ייבוא או סנכרון ליומן ומאשר זאת במפורש.
         </p>
         <p className="text-sm">
-          אסימון הגישה ליומן נשמר בזיכרון הדפדפן הזמני של ההפעלה הנוכחית בלבד, אינו נשמר בשרתים חיצוניים, ומשמש אך ורק ליצירה, עדכון ומחיקה של אירועי הלוח העברי ביומן שבחרת. המערכת אינה מוכרת, משכירה או משתפת מידע מיומן Google עם צדדים שלישיים או למטרות פרסום, בהתאם למדיניות השימוש המוגבל של Google (Google API Services User Data Policy).
+          אסימון הגישה ליומן נשמר בזיכרון הדפדפן הזמני של ההפעלה הנוכחית בלבד, אינו נשמר בעוגיות או בשרתים חיצוניים, ונמחק מיד בהתנתקות או בסגירת הלשונית. המערכת אינה מוכרת, משכירה או משתפת מידע מיומן Google עם צדדים שלישיים, אינה משתמשת בו לפרסום, ואינה משתמשת בו לאימון מודלי AI/ML, בהתאם מלא ל־Google API Services User Data Policy (כולל דרישות Limited Use).
         </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-bold text-purple-950 dark:text-amber-100">
-          4. שליטה בנתונים, מחיקה ויצירת קשר
+          4. שמירת מידע, מחיקה ויצירת קשר (Retention &amp; Deletion)
         </h2>
         <p className="text-sm">
-          ניתן למחוק רשימות או אירועים בכל עת מתוך הממשק, לכבות קישורי שיתוף ציבוריים, וכן לבטל את הרשאות הגישה של האפליקציה דרך הגדרות האבטחה של חשבון Google שלך. לשאלות או בקשות למחיקת פרופיל, ניתן לפנות לכתובת:{' '}
+          רשימות נשמרות עד למחיקתן על ידי המשתמש. ניתן למחוק אירועים או רשימות בכל עת מתוך הממשק, לכבות קישורי שיתוף ציבוריים, וכן לבטל את הרשאות הגישה של האפליקציה דרך הגדרות האבטחה של חשבון Google שלך. לשאלות או בקשות למחיקת פרופיל, ניתן לפנות לכתובת:{' '}
           <a
             href="mailto:q9411aa@gmail.com"
             className="text-purple-900 dark:text-amber-300 underline font-medium"
@@ -100,14 +104,17 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
           English Summary — Privacy Policy &amp; Google API Limited Use Disclosure
         </div>
         <p>
-          Luach Ivri Calendar uses Google Sign-In (basic identity scopes: openid, email, profile) solely to authenticate users and isolate their private Hebrew event lists in Cloud Firestore. Google Calendar scopes are requested separately and only upon explicit user action to sync events to a selected calendar. Access tokens remain in transient browser memory only.
+          <strong>Data Access &amp; Use:</strong> Luach Ivri uses Google Sign-In (openid, email, profile) solely to authenticate users and isolate private Hebrew event lists. Google Calendar scopes (calendar.calendarlist.readonly, calendar.calendars, calendar.events) are requested separately upon explicit user action to display, create, import, or sync events in a user-selected calendar. No aggregated or anonymized Google user data is collected.
         </p>
         <p>
-          Use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. For support or data deletion requests, contact{' '}
+          <strong>Data Transfer, Protection &amp; Retention:</strong> All traffic uses HTTPS/TLS. OAuth access tokens exist only in transient browser memory and are cleared upon sign-out or closing the tab; saved lists remain in Cloud Firestore under per-user security rules until deleted by the user. We do not sell, transfer, or use Google user data for advertising or AI/ML model training.
+        </p>
+        <p>
+          The use of raw or derived user data received from Workspace APIs will adhere to the Google User Data Policy, including the Limited Use requirements. Revoke permissions anytime in Google Account settings or contact{' '}
           <a href="mailto:q9411aa@gmail.com" className="underline text-purple-900 dark:text-amber-300">
             q9411aa@gmail.com
-          </a>
-          .
+          </a>{' '}
+          for data deletion.
         </p>
       </section>
     </div>
