@@ -1,5 +1,5 @@
-import { ComputedOccurrence, EventListDoc } from '../types/calendar';
-import { decodeEventNotes } from './hebrewEngine';
+import { ComputedOccurrence, DEFAULT_REMINDER_SETTINGS, EventListDoc, ReminderSettings } from '../types/calendar';
+import { computeReminderForDate, decodeEventNotes } from './hebrewEngine';
 
 const CALENDAR_API_BASE = 'https://www.googleapis.com/calendar/v3';
 
@@ -35,7 +35,21 @@ export interface CalendarSyncPlan {
   unchangedCount: number;
 }
 
-function buildCalendarEventPayload(listId: string, occ: ComputedOccurrence) {
+function getReminderMinutesForOccurrence(
+  occ: ComputedOccurrence,
+  reminderSettings?: ReminderSettings
+): number | null {
+  const cfg = reminderSettings || DEFAULT_REMINDER_SETTINGS;
+  if (!cfg.enabled || cfg.preset === 'none') return null;
+  const info = occ.reminderInfo || computeReminderForDate(occ.gregorianDate, cfg);
+  return info ? info.minutesBeforeMidnight : null;
+}
+
+function buildCalendarEventPayload(
+  listId: string,
+  occ: ComputedOccurrence,
+  reminderSettings?: ReminderSettings
+) {
   const startDate = occ.gregorianIso;
   const endObj = new Date(occ.gregorianDate);
   endObj.setDate(endObj.getDate() + 1);
@@ -44,12 +58,25 @@ function buildCalendarEventPayload(listId: string, occ: ComputedOccurrence) {
   const d = String(endObj.getDate()).padStart(2, '0');
   const endDate = `${y}-${m}-${d}`;
 
+  const remMinutes = getReminderMinutesForOccurrence(occ, reminderSettings);
+  const reminders =
+    remMinutes !== null
+      ? {
+          useDefault: false,
+          overrides: [{ method: 'popup', minutes: remMinutes }],
+        }
+      : {
+          useDefault: false,
+          overrides: [],
+        };
+
   return {
     summary: occ.renderedTitle,
     description: occ.renderedDescription,
     start: { date: startDate },
     end: { date: endDate },
     transparency: 'transparent',
+    reminders,
     extendedProperties: {
       private: {
         hebrewListId: listId,
@@ -61,6 +88,7 @@ function buildCalendarEventPayload(listId: string, occ: ComputedOccurrence) {
         hebrewEventType: occ.event.eventType,
         hebrewFirstName: occ.event.firstName.slice(0, 80),
         hebrewLastName: occ.event.lastName.slice(0, 80),
+        hebrewReminderMin: remMinutes !== null ? String(remMinutes) : 'none',
       },
     },
   };
@@ -219,7 +247,7 @@ export async function planCalendarSync(
   // Fetch existing events tagged with this hebrewListId
   const existingMap = new Map<
     string,
-    { id: string; summary: string; description: string; startDate: string }
+    { id: string; summary: string; description: string; startDate: string; reminderMin?: string }
   >();
   let pageToken: string | undefined;
 
@@ -252,6 +280,7 @@ export async function planCalendarSync(
           summary: item.summary || '',
           description: item.description || '',
           startDate: item.start?.date || '',
+          reminderMin: item.extendedProperties?.private?.hebrewReminderMin,
         });
       }
     }
@@ -266,12 +295,16 @@ export async function planCalendarSync(
   for (const occ of occurrences) {
     desiredKeys.add(occ.occurrenceKey);
     const existing = existingMap.get(occ.occurrenceKey);
+    const remMin = getReminderMinutesForOccurrence(occ, list.reminderSettings);
+    const desiredRemTag = remMin !== null ? String(remMin) : 'none';
     if (!existing) {
       toCreate.push(occ);
     } else if (
       existing.summary !== occ.renderedTitle ||
       existing.description !== occ.renderedDescription ||
-      existing.startDate !== occ.gregorianIso
+      existing.startDate !== occ.gregorianIso ||
+      (existing.reminderMin !== undefined && existing.reminderMin !== desiredRemTag) ||
+      (existing.reminderMin === undefined && remMin !== null)
     ) {
       toUpdate.push({ occurrence: occ, existingEventId: existing.id });
     } else {
@@ -348,7 +381,8 @@ export async function executeCalendarSync(
   accessToken: string,
   listId: string,
   plan: CalendarSyncPlan,
-  onProgress?: (done: number, total: number, currentLabel: string) => void
+  onProgress?: (done: number, total: number, currentLabel: string) => void,
+  reminderSettings?: ReminderSettings
 ): Promise<{ created: number; updated: number; deleted: number; errors: string[] }> {
   const total = plan.toCreate.length + plan.toUpdate.length + plan.toDelete.length;
   let done = 0;
@@ -366,7 +400,7 @@ export async function executeCalendarSync(
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(buildCalendarEventPayload(listId, occ)),
+        body: JSON.stringify(buildCalendarEventPayload(listId, occ, reminderSettings)),
       });
       if (!res.ok) {
         errors.push(`יצירה נכשלה (${occ.renderedTitle}): ${res.status}`);
@@ -390,7 +424,7 @@ export async function executeCalendarSync(
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(buildCalendarEventPayload(listId, item.occurrence)),
+        body: JSON.stringify(buildCalendarEventPayload(listId, item.occurrence, reminderSettings)),
       });
       if (!res.ok) {
         errors.push(`עדכון נכשל (${item.occurrence.renderedTitle}): ${res.status}`);
