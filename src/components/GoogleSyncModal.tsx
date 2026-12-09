@@ -21,8 +21,10 @@ interface GoogleSyncModalProps {
   onSyncComplete: (
     calendarId: string,
     calendarSummary: string,
-    syncedIso: string
+    syncedIso: string,
+    syncedHash?: string
   ) => Promise<void>;
+  onOpenReminderSettings?: () => void;
 }
 
 export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
@@ -170,12 +172,19 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
     setIsSyncing(true);
     setError('');
     try {
-      const res = await executeCalendarSync(token, list.id, plan, (done, total, label) => {
-        setProgress({ done, total, label });
-      });
+      const res = await executeCalendarSync(
+        token,
+        list.id,
+        plan,
+        (done, total, label) => {
+          setProgress({ done, total, label });
+        },
+        list.reminderSettings || DEFAULT_REMINDER_SETTINGS
+      );
       setResult(res);
       const nowIso = new Date().toISOString().slice(0, 10);
-      await onSyncComplete(plan.calendarId, plan.calendarSummary, nowIso);
+      const syncedHash = computeListSyncSignature(list, events);
+      await onSyncComplete(plan.calendarId, plan.calendarSummary, nowIso, syncedHash);
     } catch (e: any) {
       setError(e?.message || 'שגיאה בביצוע הסנכרון ליומן גוגל');
     } finally {
