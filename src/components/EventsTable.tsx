@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRightLeft,
+  Bell,
   Calendar,
+  Copy,
   FileSpreadsheet,
   FileUp,
   Link2,
@@ -9,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import {
@@ -29,12 +33,20 @@ import {
 
 interface EventsTableProps {
   list: EventListDoc;
+  lists: EventListDoc[];
   events: HebrewEventDoc[];
   isLoading: boolean;
+  hasPendingSync?: boolean;
   onAddEvent: () => void;
   onEditEvent: (event: HebrewEventDoc) => void;
   onDeleteEvent: (event: HebrewEventDoc) => void;
   onBulkDelete: (events: HebrewEventDoc[]) => void;
+  onBulkUpdateType: (events: HebrewEventDoc[], newType: EventType) => Promise<void>;
+  onBulkTransfer: (
+    events: HebrewEventDoc[],
+    targetListId: string,
+    mode: 'move' | 'copy'
+  ) => Promise<void>;
   onOpenExcelImport: () => void;
   onOpenCalendarImport: (tab?: 'ics' | 'google') => void;
   onOpenGoogleSync: () => void;
@@ -43,12 +55,16 @@ interface EventsTableProps {
 
 export const EventsTable: React.FC<EventsTableProps> = ({
   list,
+  lists,
   events,
   isLoading,
+  hasPendingSync = false,
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
   onBulkDelete,
+  onBulkUpdateType,
+  onBulkTransfer,
   onOpenExcelImport,
   onOpenCalendarImport,
   onOpenGoogleSync,
@@ -57,14 +73,34 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkTypeTarget, setBulkTypeTarget] = useState<EventType | ''>('');
+  const [bulkListTarget, setBulkListTarget] = useState<string>('');
+  const [isBulkBusy, setIsBulkBusy] = useState(false);
+
+  const otherLists = useMemo(
+    () => lists.filter((l) => l.id !== list.id),
+    [lists, list.id]
+  );
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setBulkTypeTarget('');
+    setBulkListTarget(otherLists[0]?.id || '');
+  }, [list.id]);
+
+  useEffect(() => {
+    if (otherLists.length > 0 && !otherLists.some((l) => l.id === bulkListTarget)) {
+      setBulkListTarget(otherLists[0].id);
+    } else if (otherLists.length === 0) {
+      setBulkListTarget('');
+    }
+  }, [otherLists, bulkListTarget]);
 
   const enrichedRows = useMemo(() => {
     return events.map((ev) => {
       const nextOcc: ComputedOccurrence | null = getNextOccurrenceForEvent(ev, list);
       const decoded = decodeEventNotes(ev.notes);
-      const showAdarPref =
-        ev.eventType === 'birthday' &&
-        isRegularAdarEvent(ev.hebMonth, ev.hebYear);
+      const showAdarPref = isRegularAdarEvent(ev.hebMonth, ev.hebYear);
 
       return {
         event: ev,
@@ -132,11 +168,38 @@ export const EventsTable: React.FC<EventsTableProps> = ({
     setSelectedIds(next);
   };
 
+  const selectedEvents = useMemo(
+    () => events.filter((e) => selectedIds.has(e.id)),
+    [events, selectedIds]
+  );
+
   const handleBulkDeleteClick = () => {
-    const toDelete = events.filter((e) => selectedIds.has(e.id));
-    if (toDelete.length > 0) {
-      onBulkDelete(toDelete);
+    if (selectedEvents.length > 0) {
+      onBulkDelete(selectedEvents);
       setSelectedIds(new Set());
+    }
+  };
+
+  const handleBulkTypeApply = async () => {
+    if (!bulkTypeTarget || selectedEvents.length === 0) return;
+    setIsBulkBusy(true);
+    try {
+      await onBulkUpdateType(selectedEvents, bulkTypeTarget);
+      setBulkTypeTarget('');
+      setSelectedIds(new Set());
+    } finally {
+      setIsBulkBusy(false);
+    }
+  };
+
+  const handleBulkTransferClick = async (mode: 'move' | 'copy') => {
+    if (!bulkListTarget || selectedEvents.length === 0) return;
+    setIsBulkBusy(true);
+    try {
+      await onBulkTransfer(selectedEvents, bulkListTarget, mode);
+      setSelectedIds(new Set());
+    } finally {
+      setIsBulkBusy(false);
     }
   };
 
@@ -223,14 +286,21 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                 . כל עריכה שתבצעו כאן תוכל להסתנכרן בחזרה ליומן בלחיצה אחת.
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onOpenGoogleSync}
-              className="royal-cta-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer"
-            >
-              <RefreshCw size={13} />
-              <span>עדכן יומן Google עכשיו</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {hasPendingSync && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-200/90 dark:bg-amber-400/20 text-amber-950 dark:text-amber-200 font-semibold">
+                  יש שינויים שטרם סונכרנו
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onOpenGoogleSync}
+                className="royal-cta-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw size={13} />
+                <span>עדכן יומן Google עכשיו</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -262,17 +332,6 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
-            {selectedIds.size > 0 && (
-              <button
-                type="button"
-                onClick={handleBulkDeleteClick}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 transition-colors whitespace-nowrap cursor-pointer font-mono-num"
-              >
-                <Trash2 size={14} />
-                <span>מחק נבחרים ({selectedIds.size})</span>
-              </button>
-            )}
-
             <div className="relative w-full md:w-64">
               <Search
                 size={15}
@@ -288,6 +347,98 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             </div>
           </div>
         </div>
+
+        {selectedEvents.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#f8eedb]/95 dark:bg-[#23123d]/90 border border-amber-700/30 dark:border-amber-400/30 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-bold text-purple-950 dark:text-amber-200 font-mono-num">
+                נבחרו {selectedEvents.length} אירועים
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <Tag size={13} className="text-purple-900 dark:text-amber-300" />
+                <select
+                  value={bulkTypeTarget}
+                  onChange={(e) => setBulkTypeTarget(e.target.value as EventType | '')}
+                  disabled={isBulkBusy}
+                  className="px-2 py-1 rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-100"
+                >
+                  <option value="">שנה סוג אירוע...</option>
+                  {Object.entries(EVENT_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                {bulkTypeTarget && (
+                  <button
+                    type="button"
+                    disabled={isBulkBusy}
+                    onClick={() => void handleBulkTypeApply()}
+                    className="royal-cta-btn px-2.5 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    החל סוג
+                  </button>
+                )}
+              </div>
+
+              {otherLists.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    value={bulkListTarget}
+                    onChange={(e) => setBulkListTarget(e.target.value)}
+                    disabled={isBulkBusy}
+                    className="px-2 py-1 rounded-md border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-100 max-w-[160px]"
+                  >
+                    {otherLists.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={isBulkBusy || !bulkListTarget}
+                    onClick={() => void handleBulkTransferClick('move')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowRightLeft size={12} />
+                    <span>העבר</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBulkBusy || !bulkListTarget}
+                    onClick={() => void handleBulkTransferClick('copy')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40 cursor-pointer disabled:opacity-50"
+                  >
+                    <Copy size={12} />
+                    <span>העתק</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isBulkBusy}
+                onClick={handleBulkDeleteClick}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 size={13} />
+                <span>מחק נבחרים</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBulkBusy}
+                onClick={() => setSelectedIds(new Set())}
+                className="px-2 py-1 text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200 cursor-pointer"
+              >
+                נקה בחירה
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Table Content */}
@@ -453,6 +604,18 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                                 {formatCountdown(nextOcc.daysFromToday)} ·{' '}
                                 {nextOcc.hebrewDateFormatted}
                               </div>
+                              {nextOcc.isShabbatOrChag && nextOcc.holyDayLabel && (
+                                <div className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-100/90 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[11px] font-medium">
+                                  {nextOcc.holyDayLabel}
+                                </div>
+                              )}
+                              {nextOcc.reminderInfo?.enabled &&
+                                nextOcc.reminderInfo.shiftedForShabbatChag && (
+                                  <div className="flex items-center gap-1 mt-0.5 text-[11px] text-purple-800 dark:text-amber-300">
+                                    <Bell size={11} className="shrink-0" />
+                                    <span>מוקדם: {nextOcc.reminderInfo.description}</span>
+                                  </div>
+                                )}
                             </div>
                           ) : (
                             '—'
