@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Download, RefreshCw, X } from 'lucide-react';
-import { EventListDoc, HebrewEventDoc } from '../types/calendar';
-import { computeAllUpcomingOccurrences } from '../lib/hebrewEngine';
+import { DEFAULT_REMINDER_SETTINGS, EventListDoc, HebrewEventDoc, REMINDER_PRESET_LABELS } from '../types/calendar';
+import { computeAllUpcomingOccurrences, computeListSyncSignature } from '../lib/hebrewEngine';
 import { authorizeCalendarToken, getAccessToken } from '../lib/firebase';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
 import {
@@ -31,6 +31,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
   events,
   onClose,
   onSyncComplete,
+  onOpenReminderSettings,
 }) => {
   const [token, setToken] = useState<string | null>(getAccessToken());
   const [calendars, setCalendars] = useState<GoogleCalendarSummaryItem[]>([]);
@@ -90,7 +91,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
   };
 
   const handleDownloadIcsFallback = () => {
-    const content = generateIcsContent(list.name, occurrences, true);
+    const content = generateIcsContent(list.name, occurrences, list.reminderSettings || DEFAULT_REMINDER_SETTINGS);
     downloadIcsFile(list.name, content);
   };
 
@@ -291,6 +292,30 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
               מועדים עתידיים על פני {list.yearsAhead} שנים קדימה.
             </div>
 
+            <div className="p-3 rounded-xl surface-inset text-xs flex flex-wrap items-center justify-between gap-2">
+              <span className="text-stone-700 dark:text-purple-100/85">
+                {(() => {
+                  const r = list.reminderSettings || DEFAULT_REMINDER_SETTINGS;
+                  if (!r.enabled || r.preset === 'none') return 'תזכורות: כבויות';
+                  const adv = r.advanceBeforeShabbatChag
+                    ? ` · הקדמה לערב שבת/חג (${String(r.erevShabbatChagHour).padStart(2, '0')}:00)`
+                    : '';
+                  return `תזכורת פעילה: ${REMINDER_PRESET_LABELS[r.preset]}${adv}`;
+                })()}
+              </span>
+              {onOpenReminderSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenReminderSettings();
+                  }}
+                  className="text-purple-900 dark:text-amber-300 font-semibold underline cursor-pointer"
+                >
+                  שינוי הגדרות תזכורת
+                </button>
+              )}
+            </div>
             <div>
               <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 בחר יומן יעד ב-Google Calendar
