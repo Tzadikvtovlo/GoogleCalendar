@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_TEMPLATES,
   EventListDoc,
   EventTemplates,
+  GENDER_LABELS,
+  Gender,
   TEMPLATE_TOKENS,
 } from '../types/calendar';
 import { renderTemplateText } from '../lib/hebrewEngine';
@@ -11,6 +13,7 @@ import { renderTemplateText } from '../lib/hebrewEngine';
 interface TemplatesStudioProps {
   list: EventListDoc;
   onSaveTemplates: (templates: EventTemplates) => Promise<void>;
+  onOpenGoogleSync?: () => void;
 }
 
 type TemplateKey = keyof EventTemplates;
@@ -152,6 +155,7 @@ const TEMPLATE_SECTIONS: Array<{
 export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
   list,
   onSaveTemplates,
+  onOpenGoogleSync,
 }) => {
   const [templates, setTemplates] = useState<EventTemplates>({
     ...DEFAULT_TEMPLATES,
@@ -161,6 +165,8 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
   const [focusedField, setFocusedField] = useState<'title' | 'description'>('description');
   const [isSaving, setIsSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [showSyncCta, setShowSyncCta] = useState(false);
+  const [previewGender, setPreviewGender] = useState<Gender>('male');
 
   useEffect(() => {
     setTemplates({ ...DEFAULT_TEMPLATES, ...list.templates });
@@ -197,6 +203,9 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
     try {
       await onSaveTemplates(templates);
       setSavedToast(true);
+      if (onOpenGoogleSync) {
+        setShowSyncCta(true);
+      }
       setTimeout(() => setSavedToast(false), 2500);
     } finally {
       setIsSaving(false);
@@ -210,13 +219,40 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
     }));
   };
 
+  const genderSampleVars: Record<string, string> =
+    previewGender === 'female'
+      ? {
+          'לרגל_גיל': 'לרגל הגיעה לגיל',
+          'הגיעו': 'הגיעה',
+          'בן_בת': 'בת',
+          'שלו_שלה': 'שלה',
+        }
+      : previewGender === 'male'
+      ? {
+          'לרגל_גיל': 'לרגל הגיעו לגיל',
+          'הגיעו': 'הגיעו',
+          'בן_בת': 'בן',
+          'שלו_שלה': 'שלו',
+        }
+      : {
+          'לרגל_גיל': 'לרגל גיל',
+          'הגיעו': 'הגעה',
+          'בן_בת': 'בן/בת',
+          'שלו_שלה': 'שלו/ה',
+        };
+  const mergedSampleVars = {
+    ...currentSection.sampleVars,
+    ...genderSampleVars,
+  };
   const renderedPreviewTitle = renderTemplateText(
     currentPair.title,
-    currentSection.sampleVars
+    mergedSampleVars,
+    previewGender
   );
   const renderedPreviewDesc = renderTemplateText(
     currentPair.description,
-    currentSection.sampleVars
+    mergedSampleVars,
+    previewGender
   );
 
   return (
@@ -241,6 +277,31 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
           <span>{savedToast ? 'התבניות נשמרו' : isSaving ? 'שומר...' : 'שמור תבניות'}</span>
         </button>
       </div>
+
+      {showSyncCta && onOpenGoogleSync && (
+        <div className="surface-card rounded-xl px-4 py-3 border border-amber-600/35 dark:border-amber-400/35 bg-[#fcf4df]/90 dark:bg-[#23123d]/90 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs sm:text-sm text-purple-950 dark:text-amber-100">
+            התבניות נשמרו! כדי להחיל את הנוסחים החדשים גם על אירועים ביומן Google, בצעו סנכרון מחדש.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenGoogleSync}
+              className="royal-cta-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw size={13} />
+              <span>סנכרן ליומן Google עכשיו</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSyncCta(false)}
+              className="px-2.5 py-1.5 text-xs text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200 cursor-pointer"
+            >
+              סגור
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Category Selector */}
@@ -364,9 +425,27 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
           </div>
 
           {/* Live Preview */}
-          <div className="surface-inset p-4 rounded-xl space-y-1.5">
-            <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
-              תצוגה מקדימה חיה ביומן גוגל
+          <div className="surface-inset p-4 rounded-xl space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                תצוגה מקדימה חיה ביומן גוגל
+              </div>
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#efe7d6]/85 dark:bg-[#130922] border border-amber-800/20 dark:border-amber-400/20">
+                {(['male', 'female', 'unspecified'] as Gender[]).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setPreviewGender(g)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                      previewGender === g
+                        ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                        : 'text-stone-700 dark:text-purple-200/80'
+                    }`}
+                  >
+                    {GENDER_LABELS[g]}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="text-base font-semibold text-purple-950 dark:text-amber-50">
               {renderedPreviewTitle || '—'}
