@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Printer, Search } from 'lucide-react';
+import { Bell, Download, Printer, Search } from 'lucide-react';
 import {
+  DEFAULT_REMINDER_SETTINGS,
   EVENT_TYPE_LABELS,
   EventListDoc,
   EventType,
@@ -92,7 +93,11 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
   }, [filteredOccurrences]);
 
   const handleDownloadIcs = () => {
-    const ics = generateIcsContent(list.name, allOccurrences, true);
+    const ics = generateIcsContent(
+      list.name,
+      allOccurrences,
+      list.reminderSettings || DEFAULT_REMINDER_SETTINGS
+    );
     downloadIcsFile(list.name, ics);
   };
 
@@ -269,6 +274,11 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                               </span>
                             </>
                           )}
+                          {occ.isShabbatOrChag && occ.holyDayLabel && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-100/90 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 font-medium">
+                              {occ.holyDayLabel}
+                            </span>
+                          )}
                         </div>
                         <div className="text-base font-semibold text-purple-950 dark:text-amber-50">
                           {occ.renderedTitle}
@@ -276,6 +286,12 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                         {occ.renderedDescription && (
                           <div className="text-xs text-stone-600 dark:text-purple-200/75">
                             {occ.renderedDescription}
+                          </div>
+                        )}
+                        {occ.reminderInfo?.enabled && occ.reminderInfo.shiftedForShabbatChag && (
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-purple-800 dark:text-amber-300 pt-0.5">
+                            <Bell size={12} className="shrink-0" />
+                            <span>תזכורת מוקדמת לערב שבת/חג: {occ.reminderInfo.description}</span>
                           </div>
                         )}
                       </div>
