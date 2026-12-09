@@ -70,6 +70,16 @@ service cloud.firestore {
       return pref is string && pref.size() <= 16 && (pref == 'adar_b' || pref == 'adar_a' || pref == 'both');
     }
 
+    function isValidReminderSettings(r) {
+      return r is map
+        && r.keys().hasAll(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour'])
+        && r.keys().hasOnly(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour'])
+        && r.enabled is bool
+        && r.preset is string && r.preset.size() <= 32
+        && r.advanceBeforeShabbatChag is bool
+        && r.erevShabbatChagHour is int && r.erevShabbatChagHour >= 8 && r.erevShabbatChagHour <= 16;
+    }
+
     // Entity Validators
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'theme', 'createdAt', 'updatedAt'])
@@ -91,7 +101,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'name', 'description', 'yearsAhead', 'defaultAdarPreference',
           'milestones', 'templates', 'googleCalendarId', 'googleCalendarSummary',
-          'lastSyncedIso', 'shareEnabled', 'shareId', 'createdAt', 'updatedAt'
+          'lastSyncedIso', 'lastSyncedHash', 'reminderSettings', 'shareEnabled', 'shareId', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
@@ -103,6 +113,8 @@ service cloud.firestore {
         && data.googleCalendarId is string && data.googleCalendarId.size() <= 256
         && data.googleCalendarSummary is string && data.googleCalendarSummary.size() <= 150
         && data.lastSyncedIso is string && data.lastSyncedIso.size() <= 40
+        && (!data.keys().hasAny(['lastSyncedHash']) || (data.lastSyncedHash is string && data.lastSyncedHash.size() <= 64))
+        && (!data.keys().hasAny(['reminderSettings']) || isValidReminderSettings(data.reminderSettings))
         && data.shareEnabled is bool
         && isValidOptionalShareId(data.shareId)
         && data.createdAt is timestamp
