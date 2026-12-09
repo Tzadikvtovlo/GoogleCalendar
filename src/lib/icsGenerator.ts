@@ -1,4 +1,10 @@
-import { ComputedOccurrence, EVENT_TYPE_LABELS } from '../types/calendar';
+import {
+  ComputedOccurrence,
+  DEFAULT_REMINDER_SETTINGS,
+  EVENT_TYPE_LABELS,
+  ReminderSettings,
+} from '../types/calendar';
+import { computeReminderForDate } from './hebrewEngine';
 
 function escapeIcsText(str: string): string {
   return (str || '')
@@ -34,11 +40,20 @@ function formatIcsTimestamp(d: Date): string {
 export function generateIcsContent(
   calendarName: string,
   occurrences: ComputedOccurrence[],
-  includeReminder: boolean = true
+  reminderConfig: boolean | ReminderSettings = true
 ): string {
   const now = new Date();
   const nowStamp = formatIcsTimestamp(now);
   const sequence = Math.floor(now.getTime() / 1000);
+  const settings: ReminderSettings | null =
+    typeof reminderConfig === 'boolean'
+      ? reminderConfig
+        ? DEFAULT_REMINDER_SETTINGS
+        : null
+      : reminderConfig.enabled && reminderConfig.preset !== 'none'
+      ? reminderConfig
+      : null;
+
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -56,7 +71,6 @@ export function generateIcsContent(
 
     const dtStart = formatIcsDateOnly(startDate);
     const dtEnd = formatIcsDateOnly(endDate);
-    // Stable UID per event + target Hebrew year so re-importing updates the existing event instead of duplicating it
     const uid = `${occ.eventId}_${occ.targetHebYear}${occ.isAdarDuplicate ? '_2' : ''}@luach-ivri.app`;
     const category = EVENT_TYPE_LABELS[occ.event.eventType] || 'אירוע עברי';
 
@@ -72,11 +86,13 @@ export function generateIcsContent(
     lines.push(foldIcsLine(`CATEGORIES:${escapeIcsText(category)}`));
     lines.push('TRANSP:TRANSPARENT');
 
-    if (includeReminder) {
+    if (settings) {
+      const remInfo = occ.reminderInfo || computeReminderForDate(startDate, settings);
+      const mins = remInfo ? remInfo.minutesBeforeMidnight : 0;
       lines.push('BEGIN:VALARM');
       lines.push('ACTION:DISPLAY');
       lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(occ.renderedTitle)}`));
-      lines.push('TRIGGER:PT9H');
+      lines.push(`TRIGGER:${mins === 0 ? 'PT0M' : `-PT${mins}M`}`);
       lines.push('END:VALARM');
     }
 
