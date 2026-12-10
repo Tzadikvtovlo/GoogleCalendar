@@ -1,5 +1,5 @@
 import { ComputedOccurrence, DEFAULT_REMINDER_SETTINGS, EventListDoc, ReminderSettings } from '../types/calendar';
-import { computeReminderForDate, decodeEventNotes } from './hebrewEngine';
+import { computeReminderForDate, decodeEventNotes, isValidTimeHHMM } from './hebrewEngine';
 
 const CALENDAR_API_BASE = 'https://www.googleapis.com/calendar/v3';
 
@@ -35,14 +35,61 @@ export interface CalendarSyncPlan {
   unchangedCount: number;
 }
 
+function formatDateIso(dObj: Date): string {
+  const y = dObj.getFullYear();
+  const m = String(dObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function resolveTimedEndGoogle(
+  startDate: Date,
+  startHHMM: string,
+  endHHMM?: string
+): { endIsoDate: string; endHHMM: string } {
+  const [sh, sm] = startHHMM.split(':').map(Number);
+  const startTotal = sh * 60 + sm;
+  if (isValidTimeHHMM(endHHMM)) {
+    const [eh, em] = endHHMM.trim().split(':').map(Number);
+    const endTotal = eh * 60 + em;
+    const endObj = new Date(startDate);
+    if (endTotal <= startTotal) {
+      endObj.setDate(endObj.getDate() + 1);
+    }
+    return { endIsoDate: formatDateIso(endObj), endHHMM: endHHMM.trim() };
+  }
+  const endTotal = startTotal + 60;
+  const endObj = new Date(startDate);
+  if (endTotal >= 24 * 60) {
+    endObj.setDate(endObj.getDate() + 1);
+  }
+  const normTotal = endTotal % (24 * 60);
+  const eh = String(Math.floor(normTotal / 60)).padStart(2, '0');
+  const em = String(normTotal % 60).padStart(2, '0');
+  return { endIsoDate: formatDateIso(endObj), endHHMM: `${eh}:${em}` };
+}
+
+function getOccurrenceTimeKey(occ: ComputedOccurrence): string {
+  if (!occ.isTimed || !isValidTimeHHMM(occ.startTime)) return '';
+  const s = occ.startTime.trim();
+  const e = isValidTimeHHMM(occ.endTime) ? occ.endTime.trim() : '';
+  return `${s}-${e}`;
+}
+
 function getReminderMinutesForOccurrence(
   occ: ComputedOccurrence,
   reminderSettings?: ReminderSettings
 ): number | null {
   const cfg = reminderSettings || DEFAULT_REMINDER_SETTINGS;
   if (!cfg.enabled || cfg.preset === 'none') return null;
-  const info = occ.reminderInfo || computeReminderForDate(occ.gregorianDate, cfg);
-  return info ? info.minutesBeforeMidnight : null;
+  const info =
+    occ.reminderInfo ||
+    computeReminderForDate(
+      occ.gregorianDate,
+      cfg,
+      occ.isTimed && isValidTimeHHMM(occ.startTime) ? occ.startTime : undefined
+    );
+  return info ? info.minutesBeforeStart : null;
 }
 
 function buildCalendarEventPayload(
@@ -51,12 +98,32 @@ function buildCalendarEventPayload(
   reminderSettings?: ReminderSettings
 ) {
   const startDate = occ.gregorianIso;
-  const endObj = new Date(occ.gregorianDate);
-  endObj.setDate(endObj.getDate() + 1);
-  const y = endObj.getFullYear();
-  const m = String(endObj.getMonth() + 1).padStart(2, '0');
-  const d = String(endObj.getDate()).padStart(2, '0');
-  const endDate = `${y}-${m}-${d}`;
+  const isTimed = Boolean(occ.isTimed && isValidTimeHHMM(occ.startTime));
+
+  let startField: { date?: string; dateTime?: string; timeZone?: string };
+  let endField: { date?: string; dateTime?: string; timeZone?: string };
+
+  if (isTimed && occ.startTime) {
+    const startHHMM = occ.startTime.trim();
+    const { endIsoDate, endHHMM } = resolveTimedEndGoogle(
+      occ.gregorianDate,
+      startHHMM,
+      occ.endTime
+    );
+    startField = {
+      dateTime: `${startDate}T${startHHMM}:00`,
+      timeZone: 'Asia/Jerusalem',
+    };
+    endField = {
+      dateTime: `${endIsoDate}T${endHHMM}:00`,
+      timeZone: 'Asia/Jerusalem',
+    };
+  } else {
+    const endObj = new Date(occ.gregorianDate);
+    endObj.setDate(endObj.getDate() + 1);
+    startField = { date: startDate };
+    endField = { date: formatDateIso(endObj) };
+  }
 
   const remMinutes = getReminderMinutesForOccurrence(occ, reminderSettings);
   const reminders =
@@ -73,9 +140,9 @@ function buildCalendarEventPayload(
   return {
     summary: occ.renderedTitle,
     description: occ.renderedDescription,
-    start: { date: startDate },
-    end: { date: endDate },
-    transparency: 'transparent',
+    start: startField,
+    end: endField,
+    transparency: isTimed ? 'opaque' : 'transparent',
     reminders,
     extendedProperties: {
       private: {
@@ -88,6 +155,7 @@ function buildCalendarEventPayload(
         hebrewEventType: occ.event.eventType,
         hebrewFirstName: occ.event.firstName.slice(0, 80),
         hebrewLastName: occ.event.lastName.slice(0, 80),
+        hebrewTimeKey: getOccurrenceTimeKey(occ),
         hebrewReminderMin: remMinutes !== null ? String(remMinutes) : 'none',
       },
     },
@@ -247,7 +315,15 @@ export async function planCalendarSync(
   // Fetch existing events tagged with this hebrewListId
   const existingMap = new Map<
     string,
-    { id: string; summary: string; description: string; startDate: string; reminderMin?: string }
+    {
+      id: string;
+      summary: string;
+      description: string;
+      startDate: string;
+      isTimed: boolean;
+      timeKey?: string;
+      reminderMin?: string;
+    }
   >();
   let pageToken: string | undefined;
 
@@ -275,11 +351,15 @@ export async function planCalendarSync(
     for (const item of data.items || []) {
       const occKey = item.extendedProperties?.private?.hebrewOccKey;
       if (occKey) {
+        const startDateStr =
+          item.start?.date || (item.start?.dateTime ? String(item.start.dateTime).slice(0, 10) : '');
         existingMap.set(occKey, {
           id: item.id,
           summary: item.summary || '',
           description: item.description || '',
-          startDate: item.start?.date || '',
+          startDate: startDateStr,
+          isTimed: Boolean(item.start?.dateTime),
+          timeKey: item.extendedProperties?.private?.hebrewTimeKey,
           reminderMin: item.extendedProperties?.private?.hebrewReminderMin,
         });
       }
@@ -297,12 +377,16 @@ export async function planCalendarSync(
     const existing = existingMap.get(occ.occurrenceKey);
     const remMin = getReminderMinutesForOccurrence(occ, list.reminderSettings);
     const desiredRemTag = remMin !== null ? String(remMin) : 'none';
+    const desiredTimeKey = getOccurrenceTimeKey(occ);
+    const desiredIsTimed = Boolean(occ.isTimed && isValidTimeHHMM(occ.startTime));
     if (!existing) {
       toCreate.push(occ);
     } else if (
       existing.summary !== occ.renderedTitle ||
       existing.description !== occ.renderedDescription ||
       existing.startDate !== occ.gregorianIso ||
+      existing.isTimed !== desiredIsTimed ||
+      (existing.timeKey !== undefined ? existing.timeKey !== desiredTimeKey : desiredTimeKey !== '') ||
       (existing.reminderMin !== undefined && existing.reminderMin !== desiredRemTag) ||
       (existing.reminderMin === undefined && remMin !== null)
     ) {
