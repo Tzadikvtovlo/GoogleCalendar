@@ -6,6 +6,8 @@ export type AdarPreference = 'adar_b' | 'adar_a' | 'both';
 
 export type SourceCalendar = 'gregorian' | 'hebrew';
 
+export type RecurrenceFrequency = 'yearly' | 'monthly';
+
 export type ReminderTimingPreset =
   | 'none'
   | 'same_day_midnight'
@@ -54,12 +56,14 @@ export interface EventTemplates {
   chalakah: TemplatePair;
   batMitzvah: TemplatePair;
   barMitzvah: TemplatePair;
+  yahrzeit11Months?: TemplatePair;
 }
 
 export interface MilestoneSettings {
   chalakah: boolean;
   batMitzvah: boolean;
   barMitzvah: boolean;
+  yahrzeit11Months?: boolean;
 }
 
 export interface EventListDoc {
@@ -100,15 +104,24 @@ export interface HebrewEventDoc {
   hebYear: number; // 0 if unknown
   adarPreference: AdarPreference;
   enableMilestones: boolean;
+  startTime?: string; // "HH:MM" (24h) or ""
+  endTime?: string; // "HH:MM" (24h) or ""
+  recurrenceFrequency?: RecurrenceFrequency; // default 'yearly'
+  monthlyCount?: number; // 1..120 months when recurrenceFrequency === 'monthly'
   notes: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
 
-export type MilestoneType = 'chalakah' | 'batMitzvah' | 'barMitzvah' | null;
+export type MilestoneType =
+  | 'chalakah'
+  | 'batMitzvah'
+  | 'barMitzvah'
+  | 'yahrzeit11Months'
+  | null;
 
 export interface OccurrenceReminderInfo {
-  minutesBeforeMidnight: number;
+  minutesBeforeStart: number;
   shiftedForShabbatChag: boolean;
   reminderDateLabel: string;
   reminderIso: string;
@@ -133,6 +146,12 @@ export interface ComputedOccurrence {
   renderedTitle: string;
   renderedDescription: string;
   isAdarDuplicate?: boolean;
+  isTimed?: boolean;
+  startTime?: string;
+  endTime?: string;
+  recurrenceFrequency?: RecurrenceFrequency;
+  monthlyIndex?: number;
+  monthlyTotal?: number;
   isShabbatOrChag?: boolean;
   holyDayLabel?: string | null;
   reminderInfo?: OccurrenceReminderInfo | null;
@@ -203,6 +222,11 @@ export const DEFAULT_TEMPLATES: EventTemplates = {
     description:
       'מזל טוב לרגל הגיעו למצוות של {{שם מלא}} (גיל {{שנה}}, {{תאריך_עברי}}) · פרשת {{פרשה}} · {{הערות}}',
   },
+  yahrzeit11Months: {
+    title: 'סיום י״א חודש — {{שם מלא}}',
+    description:
+      'סיום אמירת קדיש (י״א חודש מפטירת {{שם מלא}}) · תאריך עברי: {{תאריך_עברי}} · (יש הנוהגים להפסיק יום קודם) · {{הערות}}',
+  },
 };
 
 export const TEMPLATE_TOKENS: { token: string; label: string; example: string }[] = [
@@ -218,6 +242,7 @@ export const TEMPLATE_TOKENS: { token: string; label: string; example: string }[
   { token: '{{תאריך_מקור}}', label: 'תאריך לידה/מקור', example: 'ט״ו באדר תשע״ד' },
   { token: '{{פרשה}}', label: 'פרשת השבוע', example: 'תצווה' },
   { token: '{{סוג_אירוע}}', label: 'סוג האירוע', example: 'יום הולדת' },
+  { token: '{{שעה}}', label: 'שעת האירוע', example: '18:00–19:30' },
   { token: '{{הערות}}', label: 'הערות', example: 'נולד בבוקר' },
 ];
 
