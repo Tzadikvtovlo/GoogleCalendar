@@ -1,11 +1,14 @@
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   AdarPreference,
+  DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EventListDoc,
   EventTemplates,
+  EventType,
   HebrewEventDoc,
   MilestoneSettings,
+  ReminderSettings,
   UserProfileDoc,
 } from '../types/calendar';
 import { OperationType, auth, handleFirestoreError } from './firebase';
@@ -367,6 +370,16 @@ async function refreshListEvents(listId: string, uid: string): Promise<void> {
   }
 }
 
+function sanitizeReminderSettings(r?: ReminderSettings): ReminderSettings {
+  const src = r || DEFAULT_REMINDER_SETTINGS;
+  return {
+    enabled: Boolean(src.enabled),
+    preset: src.preset || 'evening_before_20',
+    advanceBeforeShabbatChag: src.advanceBeforeShabbatChag !== false,
+    erevShabbatChagHour: Math.max(8, Math.min(16, Math.floor(Number(src.erevShabbatChagHour) || 13))),
+  };
+}
+
 function sanitizeTemplates(t: EventTemplates): EventTemplates {
   const cleanPair = (p?: { title: string; description: string }) => ({
     title: String(p?.title || '').slice(0, 200),
@@ -496,9 +509,11 @@ export async function createEventList(
         barMitzvah: true,
       },
       templates: sanitizeTemplates(input.templates || DEFAULT_TEMPLATES),
+      reminderSettings: sanitizeReminderSettings(input.reminderSettings),
       googleCalendarId: '',
       googleCalendarSummary: '',
       lastSyncedIso: '',
+      lastSyncedHash: '',
       shareEnabled: false,
       shareId: '',
     };
@@ -522,6 +537,7 @@ export async function updateListSettings(
     defaultAdarPreference: AdarPreference;
     milestones: MilestoneSettings;
     templates: EventTemplates;
+    reminderSettings?: ReminderSettings;
   }
 ): Promise<void> {
   const path = `lists/${listId}`;
@@ -535,6 +551,9 @@ export async function updateListSettings(
           defaultAdarPreference: updates.defaultAdarPreference,
           milestones: updates.milestones,
           templates: sanitizeTemplates(updates.templates),
+          ...(updates.reminderSettings
+            ? { reminderSettings: sanitizeReminderSettings(updates.reminderSettings) }
+            : {}),
         }),
       ],
       true
@@ -552,7 +571,8 @@ export async function updateListCalendarSync(
   listId: string,
   googleCalendarId: string,
   googleCalendarSummary: string,
-  lastSyncedIso: string
+  lastSyncedIso: string,
+  lastSyncedHash?: string
 ): Promise<void> {
   const path = `lists/${listId}`;
   try {
@@ -562,6 +582,7 @@ export async function updateListCalendarSync(
           googleCalendarId: googleCalendarId.slice(0, 256),
           googleCalendarSummary: googleCalendarSummary.slice(0, 150),
           lastSyncedIso: lastSyncedIso.slice(0, 40),
+          ...(lastSyncedHash !== undefined ? { lastSyncedHash: lastSyncedHash.slice(0, 64) } : {}),
         }),
       ],
       true
@@ -719,6 +740,63 @@ export async function deleteHebrewEvent(listId: string, eventId: string): Promis
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function bulkUpdateEventsType(
+  listId: string,
+  ownerId: string,
+  events: HebrewEventDoc[],
+  newType: EventType
+): Promise<void> {
+  const path = `lists/${listId}/events`;
+  try {
+    const writes: FirestoreWriteOp[] = events.map((ev) =>
+      buildUpdateWrite(`lists/${listId}/events/${ev.id}`, {
+        ...sanitizeEventFields({
+          ...ev,
+          eventType: newType,
+          enableMilestones: newType === 'birthday' ? ev.enableMilestones : false,
+        }),
+      })
+    );
+    await restCommit(writes, true);
+    await refreshListEvents(listId, ownerId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function bulkTransferEvents(
+  sourceListId: string,
+  targetListId: string,
+  ownerId: string,
+  events: HebrewEventDoc[],
+  mode: 'move' | 'copy'
+): Promise<void> {
+  const path = `lists/${targetListId}/events`;
+  try {
+    const writes: FirestoreWriteOp[] = [];
+    for (const ev of events) {
+      const newEventId = generateId('ev');
+      writes.push(
+        buildCreateWrite(`lists/${targetListId}/events/${newEventId}`, {
+          listId: targetListId,
+          ownerId,
+          ...sanitizeEventFields(ev),
+        })
+      );
+      if (mode === 'move' && sourceListId !== targetListId) {
+        writes.push(buildDeleteWrite(`lists/${sourceListId}/events/${ev.id}`));
+      }
+    }
+    await restCommit(writes, true);
+    await refreshListEvents(sourceListId, ownerId);
+    if (targetListId !== sourceListId) {
+      await refreshListEvents(targetListId, ownerId);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

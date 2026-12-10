@@ -155,9 +155,7 @@ export const EventModal: React.FC<EventModalProps> = ({
     parsedHebYear,
   ]);
 
-  const isRegularAdarBirthday =
-    eventType === 'birthday' &&
-    isRegularAdarEvent(resolvedHeb.hebMonth, resolvedHeb.hebYear);
+  const isRegularAdarBirthday = isRegularAdarEvent(resolvedHeb.hebMonth, resolvedHeb.hebYear);
 
   const isLeapYearAdar =
     (resolvedHeb.hebMonth === months.ADAR_I || resolvedHeb.hebMonth === months.ADAR_II) &&

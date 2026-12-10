@@ -3,12 +3,16 @@ import { Sedra } from '@hebcal/core';
 import {
   AdarPreference,
   ComputedOccurrence,
+  DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EVENT_TYPE_LABELS,
   EventListDoc,
   EventType,
+  Gender,
   HebrewEventDoc,
   MilestoneType,
+  OccurrenceReminderInfo,
+  ReminderSettings,
   TemplatePair,
 } from '../types/calendar';
 
@@ -92,11 +96,9 @@ export function encodeEventNotes(
   const gs = Array.from(
     new Set((sourceGoogleEventIds || []).map((id) => id.trim()).filter(Boolean))
   );
-
   if (!t && !d && gs.length === 0) {
     return clean.slice(0, 500);
   }
-
   const buildMarker = (gids: string[]) => {
     const payload: { t?: string; d?: string; g?: string; gs?: string[] } = {};
     if (t) payload.t = t;
@@ -119,7 +121,6 @@ export function encodeEventNotes(
   if (marker.length > 500) {
     return clean.slice(0, 500);
   }
-
   if (!clean) {
     return marker;
   }
@@ -207,7 +208,6 @@ export function convertGregorianToHebrew(
   afterSunset: boolean
 ): { hebDay: number; hebMonth: number; hebYear: number; hasYear: boolean } {
   const hasYear = year > 0;
-  // Use 2000 as a leap-ish reference or current year if year is unknown
   const safeYear = hasYear ? year : new Date().getFullYear();
   const dateObj = new Date(safeYear, month - 1, day, 12, 0, 0);
   if (afterSunset) {
@@ -236,6 +236,146 @@ export function toIsoDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Checks strictly whether the given Gregorian date is Shabbat OR one of the 8 specific Yom Tov days:
+ * Rosh Hashanah (1-2 Tishrei), Yom Kippur (10 Tishrei), Sukkot I (15 Tishrei),
+ * Simchat Torah / Shemini Atzeret (22 Tishrei), Pesach I (15 Nisan), Pesach VII (21 Nisan), Shavuot (6 Sivan).
+ * Explicitly excludes Chol HaMoed, Yom HaAtzmaut, Chanukah, and Purim.
+ */
+export function isShabbatOrSpecifiedChag(date: Date): {
+  isShabbat: boolean;
+  isChag: boolean;
+  label: string | null;
+} {
+  const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0);
+  const isShabbat = noon.getDay() === 6;
+  const hd = new HDate(noon);
+  const m = hd.getMonth();
+  const day = hd.getDate();
+
+  let chagName: string | null = null;
+  if (m === months.TISHREI && day === 1) chagName = "ראש השנה א'";
+  else if (m === months.TISHREI && day === 2) chagName = "ראש השנה ב'";
+  else if (m === months.TISHREI && day === 10) chagName = 'יום כיפור';
+  else if (m === months.TISHREI && day === 15) chagName = "יום א' דסוכות";
+  else if (m === months.TISHREI && day === 22) chagName = 'שמחת תורה';
+  else if (m === months.NISAN && day === 15) chagName = "יום א' דפסח";
+  else if (m === months.NISAN && day === 21) chagName = 'שביעי של פסח';
+  else if (m === months.SIVAN && day === 6) chagName = 'שבועות';
+
+  const isChag = Boolean(chagName);
+  let label: string | null = null;
+  if (isShabbat && chagName) label = `שבת · ${chagName}`;
+  else if (isShabbat) label = 'שבת';
+  else if (chagName) label = chagName;
+
+  return { isShabbat, isChag, label };
+}
+
+export function computeReminderForDate(
+  eventDate: Date,
+  settings?: ReminderSettings
+): OccurrenceReminderInfo | null {
+  const cfg = settings || DEFAULT_REMINDER_SETTINGS;
+  if (!cfg.enabled || cfg.preset === 'none') return null;
+
+  const eventMidnight = new Date(
+    eventDate.getFullYear(),
+    eventDate.getMonth(),
+    eventDate.getDate(),
+    0,
+    0,
+    0,
+    0
+  );
+
+  let daysBefore = 1;
+  let hour = 20;
+  switch (cfg.preset) {
+    case 'same_day_midnight':
+      daysBefore = 0;
+      hour = 0;
+      break;
+    case 'evening_before_21':
+      daysBefore = 1;
+      hour = 21;
+      break;
+    case 'evening_before_20':
+      daysBefore = 1;
+      hour = 20;
+      break;
+    case 'evening_before_18':
+      daysBefore = 1;
+      hour = 18;
+      break;
+    case 'afternoon_before_14':
+      daysBefore = 1;
+      hour = 14;
+      break;
+    case 'two_days_before_20':
+      daysBefore = 2;
+      hour = 20;
+      break;
+    case 'week_before_10':
+      daysBefore = 7;
+      hour = 10;
+      break;
+  }
+
+  let rem = new Date(
+    eventMidnight.getFullYear(),
+    eventMidnight.getMonth(),
+    eventMidnight.getDate() - daysBefore,
+    hour,
+    0,
+    0,
+    0
+  );
+
+  const isHolyMoment = (dt: Date): boolean => {
+    const info = isShabbatOrSpecifiedChag(dt);
+    if (info.isShabbat || info.isChag) return true;
+    const tomorrow = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1, 12, 0, 0, 0);
+    const tomorrowInfo = isShabbatOrSpecifiedChag(tomorrow);
+    if ((tomorrowInfo.isShabbat || tomorrowInfo.isChag) && dt.getHours() >= 17) {
+      return true;
+    }
+    return false;
+  };
+
+  let shiftedForShabbatChag = false;
+  if (cfg.advanceBeforeShabbatChag) {
+    const safeErevHour = Math.max(8, Math.min(16, Math.floor(cfg.erevShabbatChagHour || 13)));
+    let guard = 0;
+    while (isHolyMoment(rem) && guard < 10) {
+      rem = new Date(
+        rem.getFullYear(),
+        rem.getMonth(),
+        rem.getDate() - 1,
+        safeErevHour,
+        0,
+        0,
+        0
+      );
+      shiftedForShabbatChag = true;
+      guard++;
+    }
+  }
+
+  const rawMinutes = Math.round((eventMidnight.getTime() - rem.getTime()) / 60000);
+  const minutesBeforeMidnight = Math.max(0, Math.min(40320, rawMinutes));
+  const hh = String(rem.getHours()).padStart(2, '0');
+  const reminderDateLabel = `${formatGregorianDate(rem)} בשעה ${hh}:00`;
+  const reminderIso = `${toIsoDateString(rem)}T${hh}:00`;
+
+  return {
+    minutesBeforeMidnight,
+    shiftedForShabbatChag,
+    reminderDateLabel,
+    reminderIso,
+  };
+}
+
 function getDaysInHebrewMonthSafe(hebMonth: number, hebYear: number): number {
   const hd = new HDate(1, hebMonth, hebYear);
   return hd.daysInMonth();
@@ -251,15 +391,13 @@ function resolveTargetMonthsForYear(
   const origIsLeap = origYearKnown ? isLeapYear(event.hebYear) : false;
   const adarPref = event.adarPreference || defaultAdarPref || 'adar_b';
 
-  // Not an Adar month
   if (event.hebMonth !== months.ADAR_I && event.hebMonth !== months.ADAR_II) {
     return [event.hebMonth];
   }
 
-  // Original date was in a NON-LEAP year's Adar (or year is unknown and user picked regular Adar)
   if (!origYearKnown || !origIsLeap) {
     if (!targetIsLeap) {
-      return [months.ADAR_I]; // Regular Adar in common year
+      return [months.ADAR_I];
     }
     if (adarPref === 'both') {
       return [months.ADAR_I, months.ADAR_II];
@@ -270,12 +408,10 @@ function resolveTargetMonthsForYear(
     return [months.ADAR_II];
   }
 
-  // Original date WAS in a LEAP year (stays in Adar I or Adar II in leap years, regular Adar in common years)
   if (event.hebMonth === months.ADAR_I) {
     return [months.ADAR_I];
   }
 
-  // Original was ADAR_II in a leap year
   if (targetIsLeap) {
     return [months.ADAR_II];
   }
@@ -293,13 +429,10 @@ function resolveDayAndMonth(
     return { day: origDay, month: targetMonth };
   }
 
-  // Day 30 in a 29-day month (30 Cheshvan, 30 Kislev, or 30 Adar I in non-leap)
   if (eventType === 'yahrzeit') {
-    // Traditional yahrzeit moves back to 29th of the month (unless Adar I -> 30 Shvat / 29 Adar)
     return { day: maxDays, month: targetMonth };
   }
 
-  // Birthday / Anniversary postpones to 1st of following month (e.g. 1 Tevet / 1 Kislev / 1 Nisan)
   const nextMonthMap: Record<number, number> = {
     [months.CHESHVAN]: months.KISLEV,
     [months.KISLEV]: months.TEVET,
@@ -322,21 +455,43 @@ export function getParashaForHDate(hd: HDate): string {
   return 'שבת מועד';
 }
 
+function adaptTemplateForGender(template: string, gender: Gender): string {
+  if (gender === 'female') {
+    return template.replace(/לרגל הגיעו לגיל/g, 'לרגל הגיעה לגיל');
+  }
+  if (gender === 'unspecified') {
+    return template.replace(/לרגל הגיעו לגיל/g, 'לרגל גיל');
+  }
+  return template;
+}
+
 export function renderTemplateText(
   template: string,
-  vars: Record<string, string>
+  vars: Record<string, string>,
+  gender: Gender = 'unspecified'
 ): string {
-  let result = template;
+  let result = adaptTemplateForGender(template, gender);
   for (const [key, value] of Object.entries(vars)) {
     result = result.split(`{{${key}}}`).join(value);
   }
-  // Clean duplicate spaces and dangling middot separators if lastName or notes is empty
+
+  if (!vars['שנה']) {
+    result = result
+      .replace(/\(\s*שנה\s*\)/g, '')
+      .replace(/\(\s*\?\s*\)/g, '')
+      .replace(/\(\s*\)/g, '')
+      .replace(/,?\s*לרגל\s+(?:הגיעו\s+|הגיעה\s+)?ל?גיל(?=[\s·,]|$)/g, '')
+      .replace(/ברכות לרגל\s+שנות נישואין/g, 'ברכות לרגל יום הנישואין')
+      .replace(/גיל\s*,/g, ',');
+  }
+
   return result
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+,/g, ',')
+    .replace(/,\s*·/g, ' ·')
     .replace(/·\s*·+/g, '·')
-    .replace(/^\s*·\s*/g, '')
-    .replace(/(?:\s*·\s*)+$/g, '')
+    .replace(/^\s*[·,]\s*/g, '')
+    .replace(/(?:\s*[·,]\s*)+$/g, '')
     .trim();
 }
 
@@ -361,7 +516,7 @@ function selectTemplateForOccurrence(
 
 export function computeOccurrencesForEvent(
   event: HebrewEventDoc,
-  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates'>,
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
   startHebYear?: number
 ): ComputedOccurrence[] {
   const baseHebYear = startHebYear ?? getCurrentHebrewYear();
@@ -397,26 +552,43 @@ export function computeOccurrencesForEvent(
       const diffMs = greg.getTime() - today.getTime();
       const daysFromToday = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
-      const age = event.hebYear > 0 ? targetYear - event.hebYear : null;
+      const rawAge = event.hebYear > 0 ? targetYear - event.hebYear : null;
+      const age = rawAge !== null && rawAge > 0 ? rawAge : null;
       const ageStr = age !== null ? String(age) : '';
-      const ageHebrew = age !== null && age > 0 ? gematriya(age) : '';
-
+      const ageHebrew = age !== null ? gematriya(age) : '';
       const { pair, milestone } = selectTemplateForOccurrence(event, list, age);
+
       const fullName = [event.firstName, event.lastName].filter(Boolean).join(' ').trim();
       const hebFormatted = formatHebrewDate(day, month, targetYear);
       const sourceFormatted = formatHebrewDate(event.hebDay, event.hebMonth, event.hebYear);
       const gregFormatted = formatGregorianDate(greg);
       const parasha = getParashaForHDate(hd);
-
       const { cleanNotes, customTitle, customDescription } = decodeEventNotes(event.notes);
+
+      const genderPhrase =
+        event.gender === 'female'
+          ? 'לרגל הגיעה לגיל'
+          : event.gender === 'male'
+          ? 'לרגל הגיעו לגיל'
+          : 'לרגל גיל';
+      const arrivedVerb =
+        event.gender === 'female' ? 'הגיעה' : event.gender === 'male' ? 'הגיעו' : 'הגעה';
+      const benBat =
+        event.gender === 'female' ? 'בת' : event.gender === 'male' ? 'בן' : '';
+      const hisHer =
+        event.gender === 'female' ? 'שלה' : event.gender === 'male' ? 'שלו' : '';
 
       const templateVars: Record<string, string> = {
         'שם פרטי': event.firstName || '',
         'שם משפחה': event.lastName || '',
         'שם מלא': fullName,
-        'שנה': ageStr || '?',
-        'גיל': ageStr || '?',
-        'גיל_באותיות': ageHebrew || '?',
+        'שנה': ageStr,
+        'גיל': ageStr,
+        'גיל_באותיות': ageHebrew,
+        'לרגל_גיל': genderPhrase,
+        'הגיעו': arrivedVerb,
+        'בן_בת': benBat,
+        'שלו_שלה': hisHer,
         'תאריך_עברי': hebFormatted,
         'תאריך_מקור': sourceFormatted,
         'תאריך_לועזי': gregFormatted,
@@ -428,13 +600,16 @@ export function computeOccurrencesForEvent(
       const titleTemplate = customTitle.trim() ? customTitle : pair.title;
       const descTemplate = customDescription.trim() ? customDescription : pair.description;
 
-      const renderedTitle = renderTemplateText(titleTemplate, templateVars);
-      let renderedDescription = renderTemplateText(descTemplate, templateVars);
+      const renderedTitle = renderTemplateText(titleTemplate, templateVars, event.gender);
+      let renderedDescription = renderTemplateText(descTemplate, templateVars, event.gender);
       if (!customDescription.trim() && cleanNotes.trim() && !descTemplate.includes('{{הערות}}')) {
         renderedDescription = renderedDescription
           ? `${renderedDescription} · ${cleanNotes.trim()}`
           : cleanNotes.trim();
       }
+
+      const holyInfo = isShabbatOrSpecifiedChag(greg);
+      const reminderInfo = computeReminderForDate(greg, list.reminderSettings);
 
       results.push({
         occurrenceKey: `${event.id}_${targetYear}_${month}_${day}`,
@@ -455,6 +630,9 @@ export function computeOccurrencesForEvent(
         renderedTitle,
         renderedDescription,
         isAdarDuplicate: targetMonths.length > 1 && idx > 0,
+        isShabbatOrChag: holyInfo.isShabbat || holyInfo.isChag,
+        holyDayLabel: holyInfo.label,
+        reminderInfo,
       });
     });
   }
@@ -464,7 +642,7 @@ export function computeOccurrencesForEvent(
 
 export function getNextOccurrenceForEvent(
   event: HebrewEventDoc,
-  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates'>
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>
 ): ComputedOccurrence | null {
   const currentYear = getCurrentHebrewYear();
   const occs = computeOccurrencesForEvent(
@@ -479,7 +657,7 @@ export function getNextOccurrenceForEvent(
 
 export function computeAllUpcomingOccurrences(
   events: HebrewEventDoc[],
-  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates'>
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>
 ): ComputedOccurrence[] {
   const currentYear = getCurrentHebrewYear();
   const all: ComputedOccurrence[] = [];
@@ -491,6 +669,41 @@ export function computeAllUpcomingOccurrences(
   return all;
 }
 
+export function computeListSyncSignature(
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
+  events: HebrewEventDoc[]
+): string {
+  const sortedEvents = [...events]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((e) => ({
+      id: e.id,
+      fn: e.firstName,
+      ln: e.lastName,
+      t: e.eventType,
+      g: e.gender,
+      hd: e.hebDay,
+      hm: e.hebMonth,
+      hy: e.hebYear,
+      ap: e.adarPreference,
+      m: e.enableMilestones,
+      n: e.notes,
+    }));
+  const payload = JSON.stringify({
+    y: list.yearsAhead,
+    ap: list.defaultAdarPreference,
+    m: list.milestones,
+    tpl: list.templates,
+    rem: list.reminderSettings || DEFAULT_REMINDER_SETTINGS,
+    ev: sortedEvents,
+  });
+  let hash = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `h_${(hash >>> 0).toString(36)}_${sortedEvents.length}`;
+}
+
 // ---------- Flexible Parsing Helpers for Excel / CSV Importer ----------
 
 export function parseGregorianFlexible(raw: unknown): {
@@ -499,7 +712,6 @@ export function parseGregorianFlexible(raw: unknown): {
   day: number;
 } | null {
   if (raw === null || raw === undefined || raw === '') return null;
-
   if (raw instanceof Date && !isNaN(raw.getTime())) {
     return {
       year: raw.getFullYear(),
@@ -507,8 +719,6 @@ export function parseGregorianFlexible(raw: unknown): {
       day: raw.getDate(),
     };
   }
-
-  // Excel serial number (e.g. 34567)
   if (typeof raw === 'number' && raw > 1000 && raw < 100000) {
     const utcDays = Math.floor(raw - 25569);
     const d = new Date(utcDays * 86400 * 1000);
@@ -520,11 +730,9 @@ export function parseGregorianFlexible(raw: unknown): {
       };
     }
   }
-
   const str = String(raw).trim();
   if (!str) return null;
 
-  // YYYY-MM-DD or YYYY/MM/DD
   const isoMatch = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (isoMatch) {
     const y = Number(isoMatch[1]);
@@ -535,7 +743,6 @@ export function parseGregorianFlexible(raw: unknown): {
     }
   }
 
-  // DD/MM/YYYY or DD.MM.YYYY or DD-MM-YYYY
   const dmyMatch = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (dmyMatch) {
     const d = Number(dmyMatch[1]);
@@ -549,7 +756,6 @@ export function parseGregorianFlexible(raw: unknown): {
     }
   }
 
-  // Partial date: DD/MM or DD.MM
   const partialMatch = str.match(/^(\d{1,2})[-/.](\d{1,2})$/);
   if (partialMatch) {
     const d = Number(partialMatch[1]);
@@ -604,7 +810,7 @@ export function parseHebrewNumberOrGematriya(raw: unknown): number | null {
   const num = Number(str);
   if (!isNaN(num) && num > 0) return Math.floor(num);
   try {
-    const clean = str.replace(/[״׳"'`]/g, '');
+    const clean = str.replace(/[״׳"'\`]/g, '');
     const val = gematriyaStrToNum(clean);
     if (val > 0) return val;
   } catch {
@@ -649,22 +855,13 @@ export function parseHebrewDateString(raw: unknown): {
     }
     if (foundMonth) break;
   }
-
   if (!foundMonth) return null;
 
-  // Remove month text and split remaining tokens around it
-  const parts = str
-    .replace(monthMatchedText, '|')
-    .split('|');
-
+  const parts = str.replace(monthMatchedText, '|').split('|');
   const beforeTokens = (parts[0] || '').trim().split(/\s+/).filter(Boolean);
   const afterTokens = (parts[1] || '').trim().split(/\s+/).filter(Boolean);
 
-  let dayToken = beforeTokens[beforeTokens.length - 1] || '';
-  if (dayToken.startsWith('ב') && dayToken.length > 1) {
-    // Wait: usually ב is on the month, not day, so keep dayToken
-  }
-  // Clean leading 'ב' from month token leftover if any
+  const dayToken = beforeTokens[beforeTokens.length - 1] || '';
   const hebDay = parseHebrewNumberOrGematriya(dayToken);
   if (!hebDay || hebDay < 1 || hebDay > 30) return null;
 

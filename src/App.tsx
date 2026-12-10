@@ -3,11 +3,14 @@ import { User } from 'firebase/auth';
 import { months } from '@hebcal/hdate';
 import {
   AdarPreference,
+  DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EventListDoc,
   EventTemplates,
+  EventType,
   HebrewEventDoc,
   MilestoneSettings,
+  ReminderSettings,
 } from './types/calendar';
 import {
   initAuthListener,
@@ -17,6 +20,8 @@ import {
 import {
   addHebrewEvent,
   bulkImportEvents,
+  bulkTransferEvents,
+  bulkUpdateEventsType,
   createEventList,
   deleteEventList,
   deleteHebrewEvent,
@@ -30,8 +35,12 @@ import {
   updateListSettings,
   updateUserTheme,
 } from './lib/firestoreService';
-import { computeAllUpcomingOccurrences } from './lib/hebrewEngine';
+import {
+  computeAllUpcomingOccurrences,
+  computeListSyncSignature,
+} from './lib/hebrewEngine';
 import { downloadIcsFile, generateIcsContent } from './lib/icsGenerator';
+import { exportEventsToExcel } from './lib/excelExport';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppView, Header } from './components/Header';
 import { ListSidebar } from './components/ListSidebar';
@@ -67,6 +76,8 @@ const DEMO_LIST: EventListDoc = {
   googleCalendarId: '',
   googleCalendarSummary: '',
   lastSyncedIso: '',
+  lastSyncedHash: '',
+  reminderSettings: DEFAULT_REMINDER_SETTINGS,
   shareEnabled: false,
   shareId: '',
 };
@@ -159,7 +170,16 @@ function loadOfflineLists(): EventListDoc[] {
     const raw = localStorage.getItem(OFFLINE_LISTS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as EventListDoc[];
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((l) => ({
+          ...DEMO_LIST,
+          ...l,
+          reminderSettings: {
+            ...DEFAULT_REMINDER_SETTINGS,
+            ...(l.reminderSettings || {}),
+          },
+        }));
+      }
     }
   } catch {
     // ignore storage errors
@@ -402,6 +422,18 @@ function MainApp() {
     ? offlineEvents.filter((e) => e.listId === effectiveActiveList.id)
     : [];
 
+  const hasPendingSync = useMemo(() => {
+    if (!user || !effectiveActiveList || !effectiveActiveList.googleCalendarId) {
+      return false;
+    }
+    if (effectiveEvents.length === 0) return false;
+    const currentHash = computeListSyncSignature(effectiveActiveList, effectiveEvents);
+    if (!effectiveActiveList.lastSyncedHash) {
+      return true;
+    }
+    return effectiveActiveList.lastSyncedHash !== currentHash;
+  }, [user, effectiveActiveList, effectiveEvents]);
+
   const handleSignIn = async () => {
     setIsSigningIn(true);
     try {
@@ -527,6 +559,72 @@ function MainApp() {
         showToast(`האירוע של ${fullName} נמחק`);
       },
     });
+  };
+
+  const handleBulkUpdateType = async (
+    selected: HebrewEventDoc[],
+    newType: EventType
+  ) => {
+    if (!effectiveActiveList || selected.length === 0) return;
+    if (user) {
+      await bulkUpdateEventsType(effectiveActiveList.id, user.uid, selected, newType);
+    } else if (demoMode) {
+      const idSet = new Set(selected.map((s) => s.id));
+      setOfflineEvents((prev) =>
+        prev.map((e) =>
+          idSet.has(e.id)
+            ? {
+                ...e,
+                eventType: newType,
+                enableMilestones: newType === 'birthday' ? e.enableMilestones : false,
+              }
+            : e
+        )
+      );
+    }
+    showToast(`סוג האירוע עודכן עבור ${selected.length} אירועים`);
+  };
+
+  const handleBulkTransfer = async (
+    selected: HebrewEventDoc[],
+    targetListId: string,
+    mode: 'move' | 'copy'
+  ) => {
+    if (!effectiveActiveList || selected.length === 0 || !targetListId) return;
+    const targetList = effectiveLists.find((l) => l.id === targetListId);
+    if (user) {
+      await bulkTransferEvents(
+        effectiveActiveList.id,
+        targetListId,
+        user.uid,
+        selected,
+        mode
+      );
+    } else if (demoMode) {
+      const stamp = Date.now();
+      const clones: HebrewEventDoc[] = selected.map((ev, idx) => ({
+        ...ev,
+        id: `offline_tr_${stamp}_${idx}`,
+        listId: targetListId,
+      }));
+      const idSet = new Set(selected.map((s) => s.id));
+      setOfflineEvents((prev) => {
+        const base = mode === 'move' ? prev.filter((e) => !idSet.has(e.id)) : prev;
+        return [...base, ...clones];
+      });
+    }
+    const targetName = targetList?.name || 'הרשימה הנבחרת';
+    showToast(
+      mode === 'move'
+        ? `${selected.length} אירועים הועברו לרשימת "${targetName}"`
+        : `${selected.length} אירועים הועתקו לרשימת "${targetName}"`
+    );
+  };
+
+  const handleExportExcel = () => {
+    if (!effectiveActiveList) return;
+    exportEventsToExcel(effectiveActiveList, effectiveEvents);
+    showToast('קובץ האקסל הורד למחשב שלך');
   };
 
   const handleBulkDelete = (selected: HebrewEventDoc[]) => {
@@ -704,6 +802,7 @@ function MainApp() {
     yearsAhead: number;
     defaultAdarPreference: AdarPreference;
     milestones: MilestoneSettings;
+    reminderSettings: ReminderSettings;
   }) => {
     if (!effectiveActiveList) return;
     if (user) {
@@ -767,7 +866,11 @@ function MainApp() {
     const occs = computeAllUpcomingOccurrences(effectiveEvents, effectiveActiveList).filter(
       (o) => o.daysFromToday >= 0
     );
-    const content = generateIcsContent(effectiveActiveList.name, occs, true);
+    const content = generateIcsContent(
+      effectiveActiveList.name,
+      occs,
+      effectiveActiveList.reminderSettings || DEFAULT_REMINDER_SETTINGS
+    );
     downloadIcsFile(effectiveActiveList.name, content);
     showToast('קובץ ICS הורד למחשב שלך');
   };
@@ -878,6 +981,7 @@ function MainApp() {
           }
           setIsExcelModalOpen(true);
         }}
+        hasPendingSync={hasPendingSync}
       />
 
       {/* Mobile Navigation Strip */}
@@ -970,12 +1074,9 @@ function MainApp() {
               onSelectList={(id) => setActiveListId(id)}
               onCreateList={(name) => void handleCreateList(name)}
               onOpenListSettings={() => setIsSettingsModalOpen(true)}
-              onUpdateYearsAhead={(y) => void handleUpdateYearsAhead(y)}
               onDeleteList={handleDeleteList}
               onDownloadIcs={handleDownloadIcs}
-              onOpenCalendarImport={(tab = 'ics') =>
-                setCalendarImportState({ open: true, tab })
-              }
+              onExportExcel={handleExportExcel}
               onOpenShareModal={() => {
                 if (!user) {
                   showToast('יש להתחבר עם Google כדי להפעיל קישור שיתוף ציבורי');
@@ -998,8 +1099,10 @@ function MainApp() {
               ) : activeView === 'events' ? (
                 <EventsTable
                   list={effectiveActiveList}
+                  lists={effectiveLists}
                   events={effectiveEvents}
                   isLoading={isLoadingEvents}
+                  hasPendingSync={hasPendingSync}
                   onAddEvent={() => {
                     setEditingEvent(null);
                     setIsEventModalOpen(true);
@@ -1010,6 +1113,8 @@ function MainApp() {
                   }}
                   onDeleteEvent={handleDeleteEvent}
                   onBulkDelete={handleBulkDelete}
+                  onBulkUpdateType={handleBulkUpdateType}
+                  onBulkTransfer={handleBulkTransfer}
                   onOpenExcelImport={() => setIsExcelModalOpen(true)}
                   onOpenCalendarImport={(tab = 'ics') =>
                     setCalendarImportState({ open: true, tab })
@@ -1032,6 +1137,9 @@ function MainApp() {
                 <TemplatesStudio
                   list={effectiveActiveList}
                   onSaveTemplates={handleSaveTemplates}
+                  onOpenGoogleSync={
+                    user ? () => setIsSyncModalOpen(true) : undefined
+                  }
                 />
               )}
             </div>
@@ -1091,12 +1199,17 @@ function MainApp() {
             list={effectiveActiveList}
             events={effectiveEvents}
             onClose={() => setIsSyncModalOpen(false)}
-            onSyncComplete={async (calId, calSummary, syncedIso) => {
+            onOpenReminderSettings={() => {
+              setIsSyncModalOpen(false);
+              setIsSettingsModalOpen(true);
+            }}
+            onSyncComplete={async (calId, calSummary, syncedIso, syncedHash) => {
               await updateListCalendarSync(
                 effectiveActiveList.id,
                 calId,
                 calSummary,
-                syncedIso
+                syncedIso,
+                syncedHash
               );
               showToast('הסנכרון ליומן גוגל נשמר בהצלחה');
             }}

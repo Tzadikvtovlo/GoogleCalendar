@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Download,
-  FileUp,
+  FileSpreadsheet,
   LogIn,
   LogOut,
   Moon,
@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { EventListDoc } from '../types/calendar';
-import { YearsAheadControl } from './YearsAheadControl';
 
 interface ListSidebarProps {
   lists: EventListDoc[];
@@ -21,10 +20,9 @@ interface ListSidebarProps {
   onSelectList: (id: string) => void;
   onCreateList: (name: string) => void;
   onOpenListSettings: () => void;
-  onUpdateYearsAhead: (years: number) => void;
   onDeleteList: (list: EventListDoc) => void;
   onDownloadIcs: () => void;
-  onOpenCalendarImport: (tab?: 'ics' | 'google') => void;
+  onExportExcel: () => void;
   onOpenShareModal: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -39,10 +37,9 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
   onSelectList,
   onCreateList,
   onOpenListSettings,
-  onUpdateYearsAhead,
   onDeleteList,
   onDownloadIcs,
-  onOpenCalendarImport,
+  onExportExcel,
   onOpenShareModal,
   theme,
   onToggleTheme,
@@ -151,25 +148,14 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
           })}
         </div>
 
-        {activeList && (
-          <div className="pt-3 border-t border-amber-800/15 dark:border-amber-400/15 space-y-2.5 text-xs text-stone-600 dark:text-purple-200/75">
+        {activeList && activeList.googleCalendarSummary && (
+          <div className="pt-3 border-t border-amber-800/15 dark:border-amber-400/15 text-xs text-stone-600 dark:text-purple-200/75">
             <div className="flex items-center justify-between gap-2">
-              <span>טווח חישוב</span>
-              <YearsAheadControl
-                value={activeList.yearsAhead}
-                onChange={onUpdateYearsAhead}
-                variant="compact"
-                ariaLabel="טווח חישוב שנים קדימה"
-              />
+              <span>יומן מקושר</span>
+              <span className="truncate max-w-[140px] text-purple-950 dark:text-amber-200 font-medium">
+                {activeList.googleCalendarSummary}
+              </span>
             </div>
-            {activeList.googleCalendarSummary && (
-              <div className="flex items-center justify-between gap-2">
-                <span>יומן מקושר</span>
-                <span className="truncate max-w-[140px] text-purple-950 dark:text-amber-200 font-medium">
-                  {activeList.googleCalendarSummary}
-                </span>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -187,7 +173,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
             className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-stone-800 dark:text-purple-100 hover:bg-amber-50/80 dark:hover:bg-purple-900/30 rounded-lg transition-colors cursor-pointer"
           >
             <Settings2 size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
-            <span>הגדרות רשימה ושנים</span>
+            <span>הגדרות רשימה ותזכורות</span>
           </button>
 
           <button
@@ -201,11 +187,11 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
 
           <button
             type="button"
-            onClick={() => onOpenCalendarImport('google')}
+            onClick={onExportExcel}
             className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-stone-800 dark:text-purple-100 hover:bg-amber-50/80 dark:hover:bg-purple-900/30 rounded-lg transition-colors cursor-pointer"
           >
-            <FileUp size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
-            <span>ייבוא מיומן Google / קובץ ICS</span>
+            <FileSpreadsheet size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
+            <span>ייצוא לאקסל (XLSX)</span>
           </button>
 
           <button

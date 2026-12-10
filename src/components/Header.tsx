@@ -13,6 +13,7 @@ interface HeaderProps {
   onOpenSync: () => void;
   onOpenExcel: () => void;
   isSharedMode?: boolean;
+  hasPendingSync?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -24,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSync,
   onOpenExcel,
   isSharedMode = false,
+  hasPendingSync = false,
 }) => {
   return (
     <header className="no-print sticky top-0 z-30 w-full bg-[#fffdf8]/88 dark:bg-[#110820]/88 backdrop-blur-xl border-b border-amber-800/20 dark:border-amber-400/20">
@@ -106,9 +108,20 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenSync}
-              className="royal-cta-btn px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              title={
+                hasPendingSync
+                  ? 'יש שינויים ברשימה שטרם סונכרנו ליומן Google'
+                  : 'סנכרן ליומן גוגל'
+              }
+              className="royal-cta-btn inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
-              סנכרן ליומן גוגל
+              {hasPendingSync && (
+                <span
+                  className="w-2 h-2 rounded-full bg-amber-300 dark:bg-amber-400 animate-pulse"
+                  aria-label="ממתין לסנכרון"
+                />
+              )}
+              <span>סנכרן ליומן גוגל</span>
             </button>
           ) : (
             <GoogleSignInButton

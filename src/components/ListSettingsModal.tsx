@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import {
   ADAR_PREFERENCE_LABELS,
   AdarPreference,
+  DEFAULT_REMINDER_SETTINGS,
   EventListDoc,
   MilestoneSettings,
+  REMINDER_PRESET_LABELS,
+  ReminderSettings,
+  ReminderTimingPreset,
 } from '../types/calendar';
 import { YearsAheadControl } from './YearsAheadControl';
 
@@ -18,6 +22,7 @@ interface ListSettingsModalProps {
     yearsAhead: number;
     defaultAdarPreference: AdarPreference;
     milestones: MilestoneSettings;
+    reminderSettings: ReminderSettings;
   }) => Promise<void>;
 }
 
@@ -34,6 +39,9 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
     list.defaultAdarPreference
   );
   const [milestones, setMilestones] = useState<MilestoneSettings>(list.milestones);
+  const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(
+    list.reminderSettings || DEFAULT_REMINDER_SETTINGS
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -43,6 +51,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
     setYearsAhead(list.yearsAhead);
     setDefaultAdarPreference(list.defaultAdarPreference);
     setMilestones(list.milestones);
+    setReminderSettings(list.reminderSettings || DEFAULT_REMINDER_SETTINGS);
   }, [open, list]);
 
   if (!open) return null;
@@ -58,6 +67,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
         yearsAhead: Math.max(1, Math.min(30, Number(yearsAhead) || 10)),
         defaultAdarPreference,
         milestones,
+        reminderSettings,
       });
       onClose();
     } finally {
@@ -67,14 +77,14 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg surface-modal rounded-2xl overflow-hidden">
+      <div className="w-full max-w-lg surface-modal rounded-2xl overflow-hidden my-6">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
           <h2 className="text-lg font-bold font-display text-purple-950 dark:text-[#fef9eb]">
-            הגדרות רשימה
+            הגדרות רשימה ותזכורות
           </h2>
           <button
             type="button"
@@ -85,7 +95,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
               שם הרשימה
@@ -146,7 +156,106 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 space-y-2.5">
+          {/* Reminders & Shabbat/Chag Advance */}
+          <div className="p-4 rounded-xl surface-inset space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-semibold text-purple-950 dark:text-amber-100">
+                <Bell size={15} className="text-purple-900 dark:text-amber-300" />
+                <span>תזכורות אוטומטיות ביומן (Google + ICS)</span>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-purple-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reminderSettings.enabled && reminderSettings.preset !== 'none'}
+                  onChange={(e) =>
+                    setReminderSettings((prev) => ({
+                      ...prev,
+                      enabled: e.target.checked,
+                      preset: e.target.checked && prev.preset === 'none' ? 'evening_before_20' : prev.preset,
+                    }))
+                  }
+                  className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
+                />
+                <span>מופעל</span>
+              </label>
+            </div>
+
+            {reminderSettings.enabled && reminderSettings.preset !== 'none' && (
+              <div className="space-y-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                    מתי להקפיץ תזכורת?
+                  </label>
+                  <select
+                    value={reminderSettings.preset}
+                    onChange={(e) => {
+                      const val = e.target.value as ReminderTimingPreset;
+                      setReminderSettings((prev) => ({
+                        ...prev,
+                        enabled: val !== 'none',
+                        preset: val,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                  >
+                    {Object.entries(REMINDER_PRESET_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-stone-800 dark:text-purple-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reminderSettings.advanceBeforeShabbatChag}
+                    onChange={(e) =>
+                      setReminderSettings((prev) => ({
+                        ...prev,
+                        advanceBeforeShabbatChag: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
+                  />
+                  <span>
+                    <strong className="font-semibold">
+                      הקדם לערב שבת/חג אם המועד או התזכורת חלים בשבת או בחג
+                    </strong>
+                    <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5 leading-relaxed">
+                      חל אך ורק על שבת, ב׳ ימי ראש השנה, יום כיפור, יום א׳ דסוכות, שמחת תורה, יום א׳ ושביעי של פסח, ושבועות (ללא חול המועד, חנוכה, פורים ויום העצמאות).
+                    </span>
+                  </span>
+                </label>
+
+                {reminderSettings.advanceBeforeShabbatChag && (
+                  <div className="flex items-center justify-between gap-3 pr-6">
+                    <label className="text-[11px] font-medium text-stone-700 dark:text-purple-200">
+                      שעת התזכורת בערב שבת/חג:
+                    </label>
+                    <select
+                      value={reminderSettings.erevShabbatChagHour}
+                      onChange={(e) =>
+                        setReminderSettings((prev) => ({
+                          ...prev,
+                          erevShabbatChagHour: Number(e.target.value) || 13,
+                        }))
+                      }
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50 font-mono-num"
+                    >
+                      {[10, 11, 12, 13, 14, 15, 16].map((h) => (
+                        <option key={h} value={h}>
+                          {String(h).padStart(2, '0')}:00
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-1 space-y-2.5">
             <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
               הפעלת ציוני דרך אוטומטיים בימי הולדת:
             </div>
