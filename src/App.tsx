@@ -71,7 +71,7 @@ const DEMO_LIST: EventListDoc = {
   description: 'נשמרת במחשב שלך לעבודה מלאה גם ללא חיבור לאינטרנט',
   yearsAhead: 10,
   defaultAdarPreference: 'adar_b',
-  milestones: { chalakah: true, batMitzvah: true, barMitzvah: true },
+  milestones: { chalakah: true, batMitzvah: true, barMitzvah: true, yahrzeit11Months: true },
   templates: DEFAULT_TEMPLATES,
   googleCalendarId: '',
   googleCalendarSummary: '',
@@ -174,6 +174,10 @@ function loadOfflineLists(): EventListDoc[] {
         return parsed.map((l) => ({
           ...DEMO_LIST,
           ...l,
+          milestones: {
+            ...DEMO_LIST.milestones,
+            ...(l.milestones || {}),
+          },
           reminderSettings: {
             ...DEFAULT_REMINDER_SETTINGS,
             ...(l.reminderSettings || {}),
