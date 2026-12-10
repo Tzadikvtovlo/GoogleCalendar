@@ -38,7 +38,10 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
   const [defaultAdarPreference, setDefaultAdarPreference] = useState<AdarPreference>(
     list.defaultAdarPreference
   );
-  const [milestones, setMilestones] = useState<MilestoneSettings>(list.milestones);
+  const [milestones, setMilestones] = useState<MilestoneSettings>({
+    yahrzeit11Months: true,
+    ...list.milestones,
+  });
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(
     list.reminderSettings || DEFAULT_REMINDER_SETTINGS
   );
@@ -50,7 +53,10 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
     setDescription(list.description);
     setYearsAhead(list.yearsAhead);
     setDefaultAdarPreference(list.defaultAdarPreference);
-    setMilestones(list.milestones);
+    setMilestones({
+      yahrzeit11Months: true,
+      ...list.milestones,
+    });
     setReminderSettings(list.reminderSettings || DEFAULT_REMINDER_SETTINGS);
   }, [open, list]);
 
@@ -257,7 +263,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
 
           <div className="pt-1 space-y-2.5">
             <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
-              הפעלת ציוני דרך אוטומטיים בימי הולדת:
+              הפעלת ציוני דרך אוטומטיים:
             </div>
             <label className="flex items-center gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
               <input
@@ -291,6 +297,22 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                 className="rounded border-amber-800/40 dark:border-amber-400/40"
               />
               <span>בר מצווה (גיל 13)</span>
+            </label>
+            <label className="flex items-start gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
+              <input
+                type="checkbox"
+                checked={milestones.yahrzeit11Months !== false}
+                onChange={(e) =>
+                  setMilestones((m) => ({ ...m, yahrzeit11Months: e.target.checked }))
+                }
+                className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40"
+              />
+              <span>
+                <span>סיום י״א חודש ליום פטירה (בשנה הראשונה)</span>
+                <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5 leading-relaxed">
+                  ליום פטירה שטרם חלפו ממנו 11 חודשים עבריים יתווסף אוטומטית ציון דרך לסיום אמירת קדיש.
+                </span>
+              </span>
             </label>
           </div>
 
