@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, Download, Printer, Search } from 'lucide-react';
+import { Bell, Clock, Download, Printer, Search } from 'lucide-react';
 import {
   DEFAULT_REMINDER_SETTINGS,
   EVENT_TYPE_LABELS,
@@ -7,7 +7,7 @@ import {
   EventType,
   HebrewEventDoc,
 } from '../types/calendar';
-import { computeAllUpcomingOccurrences } from '../lib/hebrewEngine';
+import { computeAllUpcomingOccurrences, formatTimeRange } from '../lib/hebrewEngine';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
 
 interface TimelineDisplayPageProps {
@@ -105,6 +105,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
     if (m === 'chalakah') return 'חלאקה';
     if (m === 'batMitzvah') return 'בת מצווה';
     if (m === 'barMitzvah') return 'בר מצווה';
+    if (m === 'yahrzeit11Months') return 'סיום י״א חודש';
     return null;
   };
 
@@ -260,6 +261,12 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                           <span className="font-mono-num font-semibold text-purple-950 dark:text-amber-50">
                             {occ.gregorianFormatted}
                           </span>
+                          {occ.isTimed && occ.startTime && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-100/80 dark:bg-purple-900/50 text-purple-900 dark:text-amber-200 font-mono-num font-semibold">
+                              <Clock size={11} />
+                              {formatTimeRange(occ.startTime, occ.endTime)}
+                            </span>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="font-medium text-purple-900 dark:text-amber-300">
                             {occ.hebrewDateFormatted}
@@ -288,10 +295,10 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                             {occ.renderedDescription}
                           </div>
                         )}
-                        {occ.reminderInfo?.enabled && occ.reminderInfo.shiftedForShabbatChag && (
+                        {occ.reminderInfo?.shiftedForShabbatChag && (
                           <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-purple-800 dark:text-amber-300 pt-0.5">
                             <Bell size={12} className="shrink-0" />
-                            <span>תזכורת מוקדמת לערב שבת/חג: {occ.reminderInfo.description}</span>
+                            <span>תזכורת מוקדמת לערב שבת/חג: {occ.reminderInfo.reminderDateLabel}</span>
                           </div>
                         )}
                       </div>
@@ -312,11 +319,19 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                             ? 'מחר'
                             : `בעוד ${occ.daysFromToday} ימים`}
                         </div>
-                        {occ.age !== null && (
+                        {occ.milestone === 'yahrzeit11Months' ? (
+                          <div className="text-xs font-sans text-amber-800 dark:text-amber-300 mt-0.5">
+                            סיום י״א חודש
+                          </div>
+                        ) : occ.monthlyTotal ? (
+                          <div className="text-xs text-stone-500 dark:text-purple-200/65 mt-0.5">
+                            חודש {occ.monthlyIndex}/{occ.monthlyTotal}
+                          </div>
+                        ) : occ.age !== null ? (
                           <div className="text-xs text-stone-500 dark:text-purple-200/65 mt-0.5">
                             גיל/שנה {occ.age} ({occ.ageHebrew})
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );
