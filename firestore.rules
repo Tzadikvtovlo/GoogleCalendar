@@ -47,23 +47,37 @@ service cloud.firestore {
     function isValidTemplates(templates) {
       return templates is map
         && templates.keys().hasAll(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
-        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified', 'chalakah', 'batMitzvah', 'barMitzvah'])
+        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified', 'chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months'])
         && isValidTemplatePair(templates.birthday)
         && isValidTemplatePair(templates.anniversary)
         && isValidTemplatePair(templates.yahrzeit)
         && (!templates.keys().hasAny(['unspecified']) || isValidTemplatePair(templates.unspecified))
         && isValidTemplatePair(templates.chalakah)
         && isValidTemplatePair(templates.batMitzvah)
-        && isValidTemplatePair(templates.barMitzvah);
+        && isValidTemplatePair(templates.barMitzvah)
+        && (!templates.keys().hasAny(['yahrzeit11Months']) || isValidTemplatePair(templates.yahrzeit11Months));
     }
 
     function isValidMilestones(m) {
       return m is map
         && m.keys().hasAll(['chalakah', 'batMitzvah', 'barMitzvah'])
-        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah'])
+        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months'])
         && m.chalakah is bool
         && m.batMitzvah is bool
-        && m.barMitzvah is bool;
+        && m.barMitzvah is bool
+        && (!m.keys().hasAny(['yahrzeit11Months']) || m.yahrzeit11Months is bool);
+    }
+
+    function isValidTimeHHMM(val) {
+      return val is string && val.size() <= 5 && val.matches('^$|^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidRecurrenceFrequency(val) {
+      return val is string && val.size() <= 16 && (val == 'yearly' || val == 'monthly');
+    }
+
+    function isValidMonthlyCount(val) {
+      return val is int && val >= 1 && val <= 120;
     }
 
     function isValidAdarPreference(pref) {
@@ -132,6 +146,7 @@ service cloud.firestore {
           'listId', 'ownerId', 'firstName', 'lastName', 'eventType', 'gender',
           'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay', 'afterSunset',
           'hebDay', 'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
+          'startTime', 'endTime', 'recurrenceFrequency', 'monthlyCount',
           'notes', 'createdAt', 'updatedAt'
         ])
         && data.listId is string && data.listId.size() <= 128 && data.listId == listId
@@ -151,6 +166,10 @@ service cloud.firestore {
         && data.hebYear is int && (data.hebYear == 0 || (data.hebYear >= 5000 && data.hebYear <= 6500))
         && isValidAdarPreference(data.adarPreference)
         && data.enableMilestones is bool
+        && (!data.keys().hasAny(['startTime']) || isValidTimeHHMM(data.startTime))
+        && (!data.keys().hasAny(['endTime']) || isValidTimeHHMM(data.endTime))
+        && (!data.keys().hasAny(['recurrenceFrequency']) || isValidRecurrenceFrequency(data.recurrenceFrequency))
+        && (!data.keys().hasAny(['monthlyCount']) || isValidMonthlyCount(data.monthlyCount))
         && data.notes is string && data.notes.size() <= 500
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -192,7 +211,8 @@ service cloud.firestore {
           'shareId', 'ownerId', 'isPublic', 'firstName', 'lastName', 'eventType',
           'gender', 'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
           'afterSunset', 'hebDay', 'hebMonth', 'hebYear', 'adarPreference',
-          'enableMilestones', 'notes', 'createdAt', 'updatedAt'
+          'enableMilestones', 'startTime', 'endTime', 'recurrenceFrequency', 'monthlyCount',
+          'notes', 'createdAt', 'updatedAt'
         ])
         && isValidShareId(data.shareId) && data.shareId == shareId
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
@@ -212,6 +232,10 @@ service cloud.firestore {
         && data.hebYear is int && (data.hebYear == 0 || (data.hebYear >= 5000 && data.hebYear <= 6500))
         && isValidAdarPreference(data.adarPreference)
         && data.enableMilestones is bool
+        && (!data.keys().hasAny(['startTime']) || isValidTimeHHMM(data.startTime))
+        && (!data.keys().hasAny(['endTime']) || isValidTimeHHMM(data.endTime))
+        && (!data.keys().hasAny(['recurrenceFrequency']) || isValidRecurrenceFrequency(data.recurrenceFrequency))
+        && (!data.keys().hasAny(['monthlyCount']) || isValidMonthlyCount(data.monthlyCount))
         && data.notes is string && data.notes.size() <= 500
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -297,6 +321,7 @@ service cloud.firestore {
               'firstName', 'lastName', 'eventType', 'gender', 'sourceCalendar',
               'gregYear', 'gregMonth', 'gregDay', 'afterSunset', 'hebDay',
               'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
+              'startTime', 'endTime', 'recurrenceFrequency', 'monthlyCount',
               'notes', 'updatedAt'
             ])
           );
@@ -360,7 +385,8 @@ service cloud.firestore {
               'isPublic', 'firstName', 'lastName', 'eventType', 'gender',
               'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
               'afterSunset', 'hebDay', 'hebMonth', 'hebYear',
-              'adarPreference', 'enableMilestones', 'notes', 'updatedAt'
+              'adarPreference', 'enableMilestones', 'startTime', 'endTime',
+              'recurrenceFrequency', 'monthlyCount', 'notes', 'updatedAt'
             ])
           );
         allow delete: if isValidShareId(shareId)
