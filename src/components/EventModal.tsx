@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Moon, Sparkles, Sun, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Moon, Repeat, Sparkles, Sun, X } from 'lucide-react';
 import { isLeapYear, months } from '@hebcal/hdate';
 import {
   ADAR_PREFERENCE_LABELS,
@@ -10,19 +10,25 @@ import {
   GENDER_LABELS,
   Gender,
   HebrewEventDoc,
+  RecurrenceFrequency,
   SourceCalendar,
   TEMPLATE_TOKENS,
 } from '../types/calendar';
 import {
   HEBREW_MONTHS,
+  compute11MonthYahrzeitDate,
   computeOccurrencesForEvent,
   convertGregorianToHebrew,
   decodeEventNotes,
   encodeEventNotes,
+  formatGregorianDate,
   formatHebrewDate,
+  formatTimeRange,
   getCurrentHebrewYear,
   isRegularAdarEvent,
+  isValidTimeHHMM,
 } from '../lib/hebrewEngine';
+import { HDate } from '@hebcal/hdate';
 
 interface EventModalProps {
   open: boolean;
@@ -60,6 +66,11 @@ export const EventModal: React.FC<EventModalProps> = ({
     list.defaultAdarPreference
   );
   const [enableMilestones, setEnableMilestones] = useState<boolean>(true);
+  const [isTimed, setIsTimed] = useState<boolean>(false);
+  const [startTime, setStartTime] = useState<string>('09:00');
+  const [endTime, setEndTime] = useState<string>('10:00');
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>('yearly');
+  const [monthlyCount, setMonthlyCount] = useState<number>(12);
   const [notes, setNotes] = useState<string>('');
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customDescription, setCustomDescription] = useState<string>('');
@@ -88,6 +99,22 @@ export const EventModal: React.FC<EventModalProps> = ({
       setHebYear(editingEvent.hebYear > 0 ? String(editingEvent.hebYear) : '');
       setAdarPreference(editingEvent.adarPreference || list.defaultAdarPreference);
       setEnableMilestones(editingEvent.enableMilestones);
+      const hasTime = isValidTimeHHMM(editingEvent.startTime);
+      setIsTimed(hasTime);
+      setStartTime(hasTime ? editingEvent.startTime!.trim() : '09:00');
+      setEndTime(
+        hasTime && isValidTimeHHMM(editingEvent.endTime)
+          ? editingEvent.endTime!.trim()
+          : '10:00'
+      );
+      setRecurrenceFrequency(
+        editingEvent.recurrenceFrequency === 'monthly' ? 'monthly' : 'yearly'
+      );
+      setMonthlyCount(
+        editingEvent.monthlyCount && editingEvent.monthlyCount > 0
+          ? editingEvent.monthlyCount
+          : 12
+      );
       setNotes(decoded.cleanNotes);
       setCustomTitle(decoded.customTitle);
       setCustomDescription(decoded.customDescription);
@@ -109,6 +136,11 @@ export const EventModal: React.FC<EventModalProps> = ({
       setHebYear(String(getCurrentHebrewYear()));
       setAdarPreference(list.defaultAdarPreference);
       setEnableMilestones(true);
+      setIsTimed(false);
+      setStartTime('09:00');
+      setEndTime('10:00');
+      setRecurrenceFrequency('yearly');
+      setMonthlyCount(12);
       setNotes('');
       setCustomTitle('');
       setCustomDescription('');
@@ -167,8 +199,37 @@ export const EventModal: React.FC<EventModalProps> = ({
     [notes, customTitle, customDescription, sourceGoogleEventIds]
   );
 
+  const yahrzeit11Preview = useMemo(() => {
+    if (
+      eventType !== 'yahrzeit' ||
+      !resolvedHeb.hasYear ||
+      resolvedHeb.hebYear <= 0 ||
+      recurrenceFrequency === 'monthly' ||
+      list.milestones?.yahrzeit11Months === false
+    ) {
+      return null;
+    }
+    const m11 = compute11MonthYahrzeitDate(
+      resolvedHeb.hebDay,
+      resolvedHeb.hebMonth,
+      resolvedHeb.hebYear
+    );
+    if (!m11) return null;
+    const greg11 = new HDate(m11.day, m11.month, m11.year).greg();
+    greg11.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (greg11.getTime() < today.getTime()) return null;
+    return {
+      hebrewFormatted: formatHebrewDate(m11.day, m11.month, m11.year),
+      gregFormatted: formatGregorianDate(greg11),
+    };
+  }, [eventType, resolvedHeb, recurrenceFrequency, list.milestones]);
+
   const liveRenderedPreview = useMemo(() => {
     const hasAnyName = Boolean(firstName.trim() || lastName.trim());
+    const cleanStart = isTimed && isValidTimeHHMM(startTime) ? startTime.trim() : '';
+    const cleanEnd = cleanStart && isValidTimeHHMM(endTime) ? endTime.trim() : '';
     const mockEvent: HebrewEventDoc = {
       id: 'preview',
       listId: list.id,
@@ -187,13 +248,17 @@ export const EventModal: React.FC<EventModalProps> = ({
       hebYear: resolvedHeb.hebYear,
       adarPreference,
       enableMilestones,
+      startTime: cleanStart,
+      endTime: cleanEnd,
+      recurrenceFrequency,
+      monthlyCount: recurrenceFrequency === 'monthly' ? monthlyCount : undefined,
       notes: encodedNotes,
     };
     const occs = computeOccurrencesForEvent(mockEvent, {
       ...list,
       yearsAhead: 1,
     });
-    return occs[0] || null;
+    return occs.find((o) => o.daysFromToday >= 0) || occs[0] || null;
   }, [
     list,
     firstName,
@@ -208,6 +273,11 @@ export const EventModal: React.FC<EventModalProps> = ({
     resolvedHeb,
     adarPreference,
     enableMilestones,
+    isTimed,
+    startTime,
+    endTime,
+    recurrenceFrequency,
+    monthlyCount,
     encodedNotes,
   ]);
 
@@ -240,6 +310,15 @@ export const EventModal: React.FC<EventModalProps> = ({
       return;
     }
 
+    if (isTimed && !isValidTimeHHMM(startTime)) {
+      setError('יש להזין שעת התחלה תקינה (לדוגמה 09:00).');
+      return;
+    }
+
+    const cleanStart = isTimed && isValidTimeHHMM(startTime) ? startTime.trim() : '';
+    const cleanEnd = cleanStart && isValidTimeHHMM(endTime) ? endTime.trim() : '';
+    const safeMonthlyCount = Math.max(1, Math.min(120, Math.floor(Number(monthlyCount) || 12)));
+
     setIsSaving(true);
     setError('');
     try {
@@ -260,6 +339,10 @@ export const EventModal: React.FC<EventModalProps> = ({
           ? adarPreference
           : list.defaultAdarPreference,
         enableMilestones: eventType === 'birthday' ? enableMilestones : false,
+        startTime: cleanStart,
+        endTime: cleanEnd,
+        recurrenceFrequency,
+        monthlyCount: recurrenceFrequency === 'monthly' ? safeMonthlyCount : undefined,
         notes: encodedNotes,
       });
       onClose();
@@ -549,8 +632,154 @@ export const EventModal: React.FC<EventModalProps> = ({
             )}
           </div>
 
+          {/* Timed Event & Recurrence Frequency */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Timed Event Toggle & Inputs */}
+            <div className="p-3.5 rounded-xl surface-inset space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-purple-200">
+                  <Clock size={14} className="text-purple-900 dark:text-amber-300" />
+                  <span>שעה באירוע</span>
+                </span>
+                <div className="flex items-center gap-1 p-0.5 bg-[#f1e9d8] dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/20 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setIsTimed(false)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                      !isTimed
+                        ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                        : 'text-stone-700 dark:text-purple-200/80'
+                    }`}
+                  >
+                    כל היום
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsTimed(true)}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                      isTimed
+                        ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                        : 'text-stone-700 dark:text-purple-200/80'
+                    }`}
+                  >
+                    שעה מוגדרת
+                  </button>
+                </div>
+              </div>
+
+              {isTimed && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
+                      שעת התחלה
+                    </label>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      required={isTimed}
+                      className="w-full px-2.5 py-1.5 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
+                      שעת סיום (אופציונלי)
+                    </label>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Recurrence Frequency */}
+            <div className="p-3.5 rounded-xl surface-inset space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-purple-200">
+                  <Repeat size={14} className="text-purple-900 dark:text-amber-300" />
+                  <span>חזרה לפי</span>
+                </span>
+                <div className="flex items-center gap-1 p-0.5 bg-[#f1e9d8] dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/20 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setRecurrenceFrequency('yearly')}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                      recurrenceFrequency === 'yearly'
+                        ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                        : 'text-stone-700 dark:text-purple-200/80'
+                    }`}
+                  >
+                    שנתי
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecurrenceFrequency('monthly')}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                      recurrenceFrequency === 'monthly'
+                        ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                        : 'text-stone-700 dark:text-purple-200/80'
+                    }`}
+                  >
+                    חודשי (עברי)
+                  </button>
+                </div>
+              </div>
+
+              {recurrenceFrequency === 'monthly' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] text-stone-600 dark:text-purple-200/75">
+                      מספר חודשים קדימה (1–120):
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={monthlyCount}
+                      onChange={(e) =>
+                        setMonthlyCount(Math.max(1, Math.min(120, Number(e.target.value) || 1)))
+                      }
+                      className="w-20 px-2 py-1 text-sm font-mono-num text-center rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[3, 6, 11, 12, 24, 36].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setMonthlyCount(preset)}
+                        className={`px-2 py-0.5 text-[11px] font-mono-num rounded-md border transition-colors cursor-pointer ${
+                          monthlyCount === preset
+                            ? 'border-purple-900 bg-purple-950 text-amber-100 dark:border-amber-400 dark:bg-amber-400 dark:text-purple-950 font-semibold'
+                            : 'border-amber-800/20 dark:border-amber-400/20 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-700 dark:text-purple-200/80'
+                        }`}
+                      >
+                        {preset} חוד׳
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {yahrzeit11Preview && (
+            <div className="p-3.5 rounded-xl bg-amber-50/85 dark:bg-purple-950/60 border border-amber-700/30 dark:border-amber-400/30 text-xs text-purple-950 dark:text-amber-100 leading-relaxed">
+              <strong className="font-semibold">ציון דרך אוטומטי — סיום י״א חודש:</strong>{' '}
+              כיון שטרם חלפו 11 חודשים עבריים מתאריך הפטירה, יתווסף אוטומטית מועד לסיום אמירת קדיש בתאריך{' '}
+              <span className="font-semibold">{yahrzeit11Preview.hebrewFormatted}</span>{' '}
+              <span className="font-mono-num">({yahrzeit11Preview.gregFormatted})</span>. ניתן לכבות זאת בהגדרות הרשימה.
+            </div>
+          )}
+
           {/* Adar Preference (ONLY for birthdays occurring in regular non-leap Adar) & Milestones */}
-          {(isRegularAdarBirthday || eventType === 'birthday' || isLeapYearAdar) && (
+          {recurrenceFrequency !== 'monthly' && (isRegularAdarBirthday || eventType === 'birthday' || isLeapYearAdar) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {isRegularAdarBirthday ? (
                 <div>
@@ -690,7 +919,11 @@ export const EventModal: React.FC<EventModalProps> = ({
             <div className="p-4 rounded-xl surface-inset space-y-1">
               <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
                 תצוגה מקדימה למועד הקרוב ({liveRenderedPreview.gregorianFormatted} ·{' '}
-                {liveRenderedPreview.hebrewDateFormatted})
+                {liveRenderedPreview.hebrewDateFormatted}
+                {liveRenderedPreview.isTimed && liveRenderedPreview.startTime
+                  ? ` · ${formatTimeRange(liveRenderedPreview.startTime, liveRenderedPreview.endTime)}`
+                  : ''}
+                )
               </div>
               <div className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                 {liveRenderedPreview.renderedTitle}
