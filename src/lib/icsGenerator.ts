@@ -4,7 +4,7 @@ import {
   EVENT_TYPE_LABELS,
   ReminderSettings,
 } from '../types/calendar';
-import { computeReminderForDate } from './hebrewEngine';
+import { computeReminderForDate, isValidTimeHHMM } from './hebrewEngine';
 
 function escapeIcsText(str: string): string {
   return (str || '')
@@ -37,6 +37,33 @@ function formatIcsTimestamp(d: Date): string {
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
+function resolveTimedEnd(
+  startDate: Date,
+  startHHMM: string,
+  endHHMM?: string
+): { endDate: Date; endHHMM: string } {
+  const [sh, sm] = startHHMM.split(':').map(Number);
+  const startTotal = sh * 60 + sm;
+  if (isValidTimeHHMM(endHHMM)) {
+    const [eh, em] = endHHMM.trim().split(':').map(Number);
+    const endTotal = eh * 60 + em;
+    const endDate = new Date(startDate);
+    if (endTotal <= startTotal) {
+      endDate.setDate(endDate.getDate() + 1);
+    }
+    return { endDate, endHHMM: endHHMM.trim() };
+  }
+  const endTotal = startTotal + 60;
+  const endDate = new Date(startDate);
+  if (endTotal >= 24 * 60) {
+    endDate.setDate(endDate.getDate() + 1);
+  }
+  const normTotal = endTotal % (24 * 60);
+  const eh = String(Math.floor(normTotal / 60)).padStart(2, '0');
+  const em = String(normTotal % 60).padStart(2, '0');
+  return { endDate, endHHMM: `${eh}:${em}` };
+}
+
 export function generateIcsContent(
   calendarName: string,
   occurrences: ComputedOccurrence[],
@@ -62,16 +89,27 @@ export function generateIcsContent(
     'METHOD:PUBLISH',
     foldIcsLine(`X-WR-CALNAME:${escapeIcsText(calendarName)}`),
     'X-WR-TIMEZONE:Asia/Jerusalem',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Jerusalem',
+    'BEGIN:STANDARD',
+    'DTSTART:19701025T020000',
+    'TZOFFSETFROM:+0300',
+    'TZOFFSETTO:+0200',
+    'TZNAME:IST',
+    'END:STANDARD',
+    'BEGIN:DAYLIGHT',
+    'DTSTART:19700327T020000',
+    'TZOFFSETFROM:+0200',
+    'TZOFFSETTO:+0300',
+    'TZNAME:IDT',
+    'END:DAYLIGHT',
+    'END:VTIMEZONE',
   ];
 
   for (const occ of occurrences) {
     const startDate = occ.gregorianDate;
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 1);
-
-    const dtStart = formatIcsDateOnly(startDate);
-    const dtEnd = formatIcsDateOnly(endDate);
-    const uid = `${occ.eventId}_${occ.targetHebYear}${occ.isAdarDuplicate ? '_2' : ''}@luach-ivri.app`;
+    const isTimed = Boolean(occ.isTimed && isValidTimeHHMM(occ.startTime));
+    const uid = `${occ.occurrenceKey}@luach-ivri.app`;
     const category = EVENT_TYPE_LABELS[occ.event.eventType] || 'אירוע עברי';
 
     lines.push('BEGIN:VEVENT');
@@ -79,16 +117,31 @@ export function generateIcsContent(
     lines.push(`DTSTAMP:${nowStamp}`);
     lines.push(`SEQUENCE:${sequence}`);
     lines.push('STATUS:CONFIRMED');
-    lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-    lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+
+    if (isTimed && occ.startTime) {
+      const startTimeClean = occ.startTime.trim();
+      const { endDate, endHHMM } = resolveTimedEnd(startDate, startTimeClean, occ.endTime);
+      const dtStart = `${formatIcsDateOnly(startDate)}T${startTimeClean.replace(':', '')}00`;
+      const dtEnd = `${formatIcsDateOnly(endDate)}T${endHHMM.replace(':', '')}00`;
+      lines.push(`DTSTART;TZID=Asia/Jerusalem:${dtStart}`);
+      lines.push(`DTEND;TZID=Asia/Jerusalem:${dtEnd}`);
+    } else {
+      const endDate = new Date(startDate);
+      endDate.setDate(endDate.getDate() + 1);
+      lines.push(`DTSTART;VALUE=DATE:${formatIcsDateOnly(startDate)}`);
+      lines.push(`DTEND;VALUE=DATE:${formatIcsDateOnly(endDate)}`);
+    }
+
     lines.push(foldIcsLine(`SUMMARY:${escapeIcsText(occ.renderedTitle)}`));
     lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(occ.renderedDescription)}`));
     lines.push(foldIcsLine(`CATEGORIES:${escapeIcsText(category)}`));
-    lines.push('TRANSP:TRANSPARENT');
+    lines.push(isTimed ? 'TRANSP:OPAQUE' : 'TRANSP:TRANSPARENT');
 
     if (settings) {
-      const remInfo = occ.reminderInfo || computeReminderForDate(startDate, settings);
-      const mins = remInfo ? remInfo.minutesBeforeMidnight : 0;
+      const remInfo =
+        occ.reminderInfo ||
+        computeReminderForDate(startDate, settings, isTimed ? occ.startTime : undefined);
+      const mins = remInfo ? remInfo.minutesBeforeStart : 0;
       lines.push('BEGIN:VALARM');
       lines.push('ACTION:DISPLAY');
       lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(occ.renderedTitle)}`));

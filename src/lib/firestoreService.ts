@@ -393,6 +393,7 @@ function sanitizeTemplates(t: EventTemplates): EventTemplates {
     chalakah: cleanPair(t.chalakah || DEFAULT_TEMPLATES.chalakah),
     batMitzvah: cleanPair(t.batMitzvah || DEFAULT_TEMPLATES.batMitzvah),
     barMitzvah: cleanPair(t.barMitzvah || DEFAULT_TEMPLATES.barMitzvah),
+    yahrzeit11Months: cleanPair(t.yahrzeit11Months || DEFAULT_TEMPLATES.yahrzeit11Months),
   };
 }
 
@@ -491,6 +492,7 @@ export async function createEventList(
     defaultAdarPreference?: AdarPreference;
     milestones?: MilestoneSettings;
     templates?: EventTemplates;
+    reminderSettings?: ReminderSettings;
   }
 ): Promise<EventListDoc> {
   const listId = generateId('lst');
@@ -503,10 +505,12 @@ export async function createEventList(
       description: (input.description || '').trim().slice(0, 500),
       yearsAhead: Math.max(1, Math.min(30, Math.floor(input.yearsAhead || 10))),
       defaultAdarPreference: input.defaultAdarPreference || 'adar_b',
-      milestones: input.milestones || {
+      milestones: {
         chalakah: true,
         batMitzvah: true,
         barMitzvah: true,
+        yahrzeit11Months: true,
+        ...(input.milestones || {}),
       },
       templates: sanitizeTemplates(input.templates || DEFAULT_TEMPLATES),
       reminderSettings: sanitizeReminderSettings(input.reminderSettings),
@@ -549,7 +553,12 @@ export async function updateListSettings(
           description: updates.description.trim().slice(0, 500),
           yearsAhead: Math.max(1, Math.min(30, Math.floor(updates.yearsAhead || 10))),
           defaultAdarPreference: updates.defaultAdarPreference,
-          milestones: updates.milestones,
+          milestones: {
+            chalakah: Boolean(updates.milestones.chalakah),
+            batMitzvah: Boolean(updates.milestones.batMitzvah),
+            barMitzvah: Boolean(updates.milestones.barMitzvah),
+            yahrzeit11Months: updates.milestones.yahrzeit11Months !== false,
+          },
           templates: sanitizeTemplates(updates.templates),
           ...(updates.reminderSettings
             ? { reminderSettings: sanitizeReminderSettings(updates.reminderSettings) }
@@ -666,9 +675,23 @@ type EventPayloadInput = Omit<
   'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
 >;
 
+function sanitizeTimeField(val?: string): string {
+  const clean = typeof val === 'string' ? val.trim() : '';
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(clean) ? clean : '';
+}
+
 function sanitizeEventFields(input: EventPayloadInput) {
   const cleanFirst = (input.firstName || '').trim().slice(0, 80);
   const cleanLast = (input.lastName || '').trim().slice(0, 80);
+  const startTime = sanitizeTimeField(input.startTime);
+  const endTime = startTime ? sanitizeTimeField(input.endTime) : '';
+  const recurrenceFrequency: 'yearly' | 'monthly' =
+    input.recurrenceFrequency === 'monthly' ? 'monthly' : 'yearly';
+  const monthlyCount =
+    recurrenceFrequency === 'monthly'
+      ? Math.max(1, Math.min(120, Math.floor(Number(input.monthlyCount) || 12)))
+      : 12;
+
   return {
     firstName: cleanFirst || (cleanLast ? '' : 'ללא שם'),
     lastName: cleanLast,
@@ -684,6 +707,10 @@ function sanitizeEventFields(input: EventPayloadInput) {
     hebYear: Math.floor(input.hebYear || 0),
     adarPreference: input.adarPreference || 'adar_b',
     enableMilestones: Boolean(input.enableMilestones),
+    startTime,
+    endTime,
+    recurrenceFrequency,
+    ...(recurrenceFrequency === 'monthly' ? { monthlyCount } : {}),
     notes: (input.notes || '').trim().slice(0, 500),
   };
 }
@@ -974,7 +1001,13 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
       description: data.description || '',
       yearsAhead: data.yearsAhead || 10,
       defaultAdarPreference: data.defaultAdarPreference || 'adar_b',
-      milestones: data.milestones,
+      milestones: {
+        chalakah: true,
+        batMitzvah: true,
+        barMitzvah: true,
+        yahrzeit11Months: true,
+        ...(data.milestones || {}),
+      },
       templates: data.templates,
       googleCalendarId: '',
       googleCalendarSummary: '',
@@ -1001,6 +1034,10 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
       hebYear: ed.hebYear || 0,
       adarPreference: ed.adarPreference || 'adar_b',
       enableMilestones: Boolean(ed.enableMilestones),
+      startTime: ed.startTime || '',
+      endTime: ed.endTime || '',
+      recurrenceFrequency: ed.recurrenceFrequency === 'monthly' ? 'monthly' : 'yearly',
+      monthlyCount: typeof ed.monthlyCount === 'number' && ed.monthlyCount > 0 ? ed.monthlyCount : undefined,
       notes: ed.notes || '',
     }));
 

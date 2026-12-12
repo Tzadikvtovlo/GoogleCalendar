@@ -9,6 +9,7 @@ import {
 import {
   decodeEventNotes,
   formatHebrewDate,
+  formatTimeRange,
   getHebrewMonthName,
   getNextOccurrenceForEvent,
 } from './hebrewEngine';
@@ -36,6 +37,8 @@ export function exportEventsToExcel(
       'יום עברי': ev.hebDay,
       'חודש עברי': getHebrewMonthName(ev.hebMonth, ev.hebYear),
       'שנה עברית': ev.hebYear > 0 ? ev.hebYear : '',
+      'שעה': formatTimeRange(ev.startTime, ev.endTime) || 'כל היום',
+      'תדירות חזרה': ev.recurrenceFrequency === 'monthly' ? `חודשי (${ev.monthlyCount || 12} חודשים)` : 'שנתי',
       'העדפת אדר': ADAR_PREFERENCE_LABELS[ev.adarPreference] || '',
       'מועד קרוב (לועזי)': nextOcc ? nextOcc.gregorianFormatted : '',
       'מועד קרוב (עברי)': nextOcc ? nextOcc.hebrewDateFormatted : '',
@@ -48,7 +51,7 @@ export function exportEventsToExcel(
   ws['!cols'] = [
     { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 10 },
     { wch: 13 }, { wch: 11 }, { wch: 20 }, { wch: 9 },
-    { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 16 },
+    { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 16 },
     { wch: 20 }, { wch: 14 }, { wch: 28 },
   ];
   const wb = XLSX.utils.book_new();

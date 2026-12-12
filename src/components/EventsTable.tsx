@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   Bell,
   Calendar,
+  Clock,
   Copy,
   FileSpreadsheet,
   FileUp,
@@ -27,6 +28,7 @@ import { YearsAheadControl } from './YearsAheadControl';
 import {
   decodeEventNotes,
   formatHebrewDate,
+  formatTimeRange,
   getNextOccurrenceForEvent,
   isRegularAdarEvent,
 } from '../lib/hebrewEngine';
@@ -215,6 +217,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
     if (m === 'chalakah') return 'חלאקה (3)';
     if (m === 'batMitzvah') return 'בת מצווה (12)';
     if (m === 'barMitzvah') return 'בר מצווה (13)';
+    if (m === 'yahrzeit11Months') return 'סיום י״א חודש';
     return null;
   };
 
@@ -525,6 +528,11 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                     sourceHebFormatted,
                   }) => {
                     const mLabel = nextOcc ? milestoneText(nextOcc.milestone) : null;
+                    const isMonthly = event.recurrenceFrequency === 'monthly';
+                    const timeRange = formatTimeRange(event.startTime, event.endTime);
+                    const hasSettingsInfo = Boolean(
+                      isMonthly || timeRange || (showAdarPref && !isMonthly) || hasCustomWording
+                    );
                     const isSoon =
                       nextOcc !== null &&
                       nextOcc.daysFromToday >= 0 &&
@@ -591,8 +599,14 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         <td className="py-3 px-3">
                           {nextOcc ? (
                             <div>
-                              <div className="font-mono-num font-medium text-purple-950 dark:text-amber-50">
-                                {nextOcc.gregorianFormatted}
+                              <div className="flex flex-wrap items-center gap-1.5 font-mono-num font-medium text-purple-950 dark:text-amber-50">
+                                <span>{nextOcc.gregorianFormatted}</span>
+                                {nextOcc.isTimed && nextOcc.startTime && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-purple-100/80 dark:bg-purple-900/50 text-purple-900 dark:text-amber-200">
+                                    <Clock size={10} />
+                                    {formatTimeRange(nextOcc.startTime, nextOcc.endTime)}
+                                  </span>
+                                )}
                               </div>
                               <div
                                 className={`text-xs mt-0.5 font-mono-num ${
@@ -609,13 +623,12 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                                   {nextOcc.holyDayLabel}
                                 </div>
                               )}
-                              {nextOcc.reminderInfo?.enabled &&
-                                nextOcc.reminderInfo.shiftedForShabbatChag && (
-                                  <div className="flex items-center gap-1 mt-0.5 text-[11px] text-purple-800 dark:text-amber-300">
-                                    <Bell size={11} className="shrink-0" />
-                                    <span>מוקדם: {nextOcc.reminderInfo.description}</span>
-                                  </div>
-                                )}
+                              {nextOcc.reminderInfo?.shiftedForShabbatChag && (
+                                <div className="flex items-center gap-1 mt-0.5 text-[11px] text-purple-800 dark:text-amber-300">
+                                  <Bell size={11} className="shrink-0" />
+                                  <span>מוקדם: {nextOcc.reminderInfo.reminderDateLabel}</span>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             '—'
@@ -623,7 +636,25 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         </td>
 
                         <td className="py-3 px-3 font-mono-num">
-                          {nextOcc && nextOcc.age !== null ? (
+                          {nextOcc && nextOcc.milestone === 'yahrzeit11Months' ? (
+                            <div>
+                              <div className="text-purple-950 dark:text-amber-50 font-medium font-sans">
+                                שנה ראשונה
+                              </div>
+                              <div className="text-xs font-sans font-semibold text-amber-800 dark:text-amber-300 mt-0.5">
+                                {mLabel}
+                              </div>
+                            </div>
+                          ) : nextOcc && nextOcc.monthlyTotal ? (
+                            <div>
+                              <div className="text-purple-950 dark:text-amber-50 font-medium font-sans">
+                                חודשי
+                              </div>
+                              <div className="text-xs text-stone-500 dark:text-purple-200/70 mt-0.5">
+                                {nextOcc.monthlyIndex}/{nextOcc.monthlyTotal} חודשים
+                              </div>
+                            </div>
+                          ) : nextOcc && nextOcc.age !== null ? (
                             <div>
                               <div className="text-purple-950 dark:text-amber-50 font-medium">
                                 שנה {nextOcc.age} ({nextOcc.ageHebrew})
@@ -642,7 +673,17 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                         </td>
 
                         <td className="py-3 px-3 text-xs text-stone-600 dark:text-purple-200/75 space-y-1">
-                          {showAdarPref && (
+                          {isMonthly && (
+                            <div className="text-purple-900 dark:text-amber-200 font-medium">
+                              חודשי ({event.monthlyCount || 12} חודשים)
+                            </div>
+                          )}
+                          {timeRange && (
+                            <div className="font-mono-num">
+                              שעה: {timeRange}
+                            </div>
+                          )}
+                          {showAdarPref && !isMonthly && (
                             <div>{ADAR_PREFERENCE_LABELS[event.adarPreference]}</div>
                           )}
                           {hasCustomWording && (
@@ -651,7 +692,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                               <span>ניסוח מותאם</span>
                             </div>
                           )}
-                          {!showAdarPref && !hasCustomWording && <span>—</span>}
+                          {!hasSettingsInfo && <span>—</span>}
                         </td>
 
                         <td className="py-3 pl-4 pr-3">

@@ -131,6 +131,55 @@ export function encodeEventNotes(
   return `${clean.slice(0, maxCleanLen)} ${marker}`.trim();
 }
 
+export function isValidTimeHHMM(val?: string): val is string {
+  if (!val || typeof val !== 'string') return false;
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(val.trim());
+}
+
+export function formatTimeRange(startTime?: string, endTime?: string): string {
+  const s = isValidTimeHHMM(startTime) ? startTime.trim() : '';
+  if (!s) return '';
+  const e = isValidTimeHHMM(endTime) ? endTime.trim() : '';
+  return e && e !== s ? `${s}–${e}` : s;
+}
+
+export function stepHebrewMonth(
+  hebMonth: number,
+  hebYear: number
+): { month: number; year: number } {
+  if (hebMonth === months.ELUL) {
+    return { month: months.TISHREI, year: hebYear + 1 };
+  }
+  if (hebMonth === months.ADAR_I) {
+    return {
+      month: isLeapYear(hebYear) ? months.ADAR_II : months.NISAN,
+      year: hebYear,
+    };
+  }
+  if (hebMonth === months.ADAR_II) {
+    return { month: months.NISAN, year: hebYear };
+  }
+  return { month: hebMonth + 1, year: hebYear };
+}
+
+export function compute11MonthYahrzeitDate(
+  hebDay: number,
+  hebMonth: number,
+  hebYear: number
+): { day: number; month: number; year: number } | null {
+  if (!hebYear || hebYear <= 0) return null;
+  let curMonth = hebMonth;
+  let curYear = hebYear;
+  for (let i = 0; i < 11; i++) {
+    const next = stepHebrewMonth(curMonth, curYear);
+    curMonth = next.month;
+    curYear = next.year;
+  }
+  const maxDays = getDaysInHebrewMonthSafe(curMonth, curYear);
+  const safeDay = Math.min(Math.max(1, hebDay), maxDays);
+  return { day: safeDay, month: curMonth, year: curYear };
+}
+
 export function isRegularAdarEvent(hebMonth: number, hebYear: number = 0): boolean {
   if (hebMonth !== months.ADAR_I) return false;
   if (hebYear > 0 && isLeapYear(hebYear)) return false;
@@ -274,7 +323,8 @@ export function isShabbatOrSpecifiedChag(date: Date): {
 
 export function computeReminderForDate(
   eventDate: Date,
-  settings?: ReminderSettings
+  settings?: ReminderSettings,
+  startTime?: string
 ): OccurrenceReminderInfo | null {
   const cfg = settings || DEFAULT_REMINDER_SETTINGS;
   if (!cfg.enabled || cfg.preset === 'none') return null;
@@ -285,6 +335,23 @@ export function computeReminderForDate(
     eventDate.getDate(),
     0,
     0,
+    0,
+    0
+  );
+
+  let anchorHour = 0;
+  let anchorMin = 0;
+  if (isValidTimeHHMM(startTime)) {
+    const [hh, mm] = startTime.trim().split(':').map(Number);
+    anchorHour = hh;
+    anchorMin = mm;
+  }
+  const eventAnchor = new Date(
+    eventDate.getFullYear(),
+    eventDate.getMonth(),
+    eventDate.getDate(),
+    anchorHour,
+    anchorMin,
     0,
     0
   );
@@ -362,14 +429,14 @@ export function computeReminderForDate(
     }
   }
 
-  const rawMinutes = Math.round((eventMidnight.getTime() - rem.getTime()) / 60000);
-  const minutesBeforeMidnight = Math.max(0, Math.min(40320, rawMinutes));
+  const rawMinutes = Math.round((eventAnchor.getTime() - rem.getTime()) / 60000);
+  const minutesBeforeStart = Math.max(0, Math.min(40320, rawMinutes));
   const hh = String(rem.getHours()).padStart(2, '0');
   const reminderDateLabel = `${formatGregorianDate(rem)} בשעה ${hh}:00`;
   const reminderIso = `${toIsoDateString(rem)}T${hh}:00`;
 
   return {
-    minutesBeforeMidnight,
+    minutesBeforeStart,
     shiftedForShabbatChag,
     reminderDateLabel,
     reminderIso,
@@ -514,6 +581,154 @@ function selectTemplateForOccurrence(
   return { pair: list.templates[event.eventType] || DEFAULT_TEMPLATES[event.eventType] || DEFAULT_TEMPLATES.birthday, milestone: null };
 }
 
+function buildOccurrenceRecord(params: {
+  occurrenceKey: string;
+  event: HebrewEventDoc;
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>;
+  targetYear: number;
+  targetMonth: number;
+  targetDay: number;
+  age: number | null;
+  pair: TemplatePair;
+  milestone: MilestoneType;
+  today: Date;
+  isAdarDuplicate?: boolean;
+  recurrenceFrequency?: 'yearly' | 'monthly';
+  monthlyIndex?: number;
+  monthlyTotal?: number;
+  allowCustomOverride?: boolean;
+}): ComputedOccurrence {
+  const {
+    occurrenceKey,
+    event,
+    list,
+    targetYear,
+    targetMonth,
+    targetDay,
+    age,
+    pair,
+    milestone,
+    today,
+    isAdarDuplicate,
+    recurrenceFrequency,
+    monthlyIndex,
+    monthlyTotal,
+    allowCustomOverride = true,
+  } = params;
+
+  const hd = new HDate(targetDay, targetMonth, targetYear);
+  const greg = hd.greg();
+  greg.setHours(0, 0, 0, 0);
+
+  const diffMs = greg.getTime() - today.getTime();
+  const daysFromToday = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+  const ageStr = age !== null ? String(age) : '';
+  const ageHebrew = age !== null ? gematriya(age) : '';
+
+  const fullName = [event.firstName, event.lastName].filter(Boolean).join(' ').trim();
+  const hebFormatted = formatHebrewDate(targetDay, targetMonth, targetYear);
+  const sourceFormatted = formatHebrewDate(event.hebDay, event.hebMonth, event.hebYear);
+  const gregFormatted = formatGregorianDate(greg);
+  const parasha = getParashaForHDate(hd);
+  const { cleanNotes, customTitle, customDescription } = decodeEventNotes(event.notes);
+
+  const cleanStartTime = isValidTimeHHMM(event.startTime) ? event.startTime.trim() : '';
+  const cleanEndTime =
+    cleanStartTime && isValidTimeHHMM(event.endTime) ? event.endTime.trim() : '';
+  const isTimed = Boolean(cleanStartTime);
+  const timeRangeStr = formatTimeRange(cleanStartTime, cleanEndTime);
+
+  const genderPhrase =
+    event.gender === 'female'
+      ? 'לרגל הגיעה לגיל'
+      : event.gender === 'male'
+      ? 'לרגל הגיעו לגיל'
+      : 'לרגל גיל';
+  const arrivedVerb =
+    event.gender === 'female' ? 'הגיעה' : event.gender === 'male' ? 'הגיעו' : 'הגעה';
+  const benBat =
+    event.gender === 'female' ? 'בת' : event.gender === 'male' ? 'בן' : '';
+  const hisHer =
+    event.gender === 'female' ? 'שלה' : event.gender === 'male' ? 'שלו' : '';
+
+  const templateVars: Record<string, string> = {
+    'שם פרטי': event.firstName || '',
+    'שם משפחה': event.lastName || '',
+    'שם מלא': fullName,
+    'שנה': ageStr,
+    'גיל': ageStr,
+    'גיל_באותיות': ageHebrew,
+    'לרגל_גיל': genderPhrase,
+    'הגיעו': arrivedVerb,
+    'בן_בת': benBat,
+    'שלו_שלה': hisHer,
+    'תאריך_עברי': hebFormatted,
+    'תאריך_מקור': sourceFormatted,
+    'תאריך_לועזי': gregFormatted,
+    'פרשה': parasha,
+    'סוג_אירוע': EVENT_TYPE_LABELS[event.eventType],
+    'שעה': timeRangeStr,
+    'הערות': cleanNotes,
+  };
+
+  const useCustomTitle = allowCustomOverride && customTitle.trim().length > 0;
+  const useCustomDesc = allowCustomOverride && customDescription.trim().length > 0;
+  const titleTemplate = useCustomTitle ? customTitle : pair.title;
+  const descTemplate = useCustomDesc ? customDescription : pair.description;
+
+  const renderedTitle = renderTemplateText(titleTemplate, templateVars, event.gender);
+  let renderedDescription = renderTemplateText(descTemplate, templateVars, event.gender);
+  if (!useCustomDesc && cleanNotes.trim() && !descTemplate.includes('{{הערות}}')) {
+    renderedDescription = renderedDescription
+      ? `${renderedDescription} · ${cleanNotes.trim()}`
+      : cleanNotes.trim();
+  }
+  if (monthlyTotal && monthlyTotal > 1 && monthlyIndex && !useCustomDesc) {
+    const monthlyNote = `מופע חודשי ${monthlyIndex} מתוך ${monthlyTotal}`;
+    renderedDescription = renderedDescription
+      ? `${renderedDescription} · ${monthlyNote}`
+      : monthlyNote;
+  }
+
+  const holyInfo = isShabbatOrSpecifiedChag(greg);
+  const reminderInfo = computeReminderForDate(
+    greg,
+    list.reminderSettings,
+    isTimed ? cleanStartTime : undefined
+  );
+
+  return {
+    occurrenceKey,
+    eventId: event.id,
+    event,
+    targetHebYear: targetYear,
+    targetHebMonth: targetMonth,
+    targetHebDay: targetDay,
+    hebrewDateFormatted: hebFormatted,
+    gregorianDate: greg,
+    gregorianIso: toIsoDateString(greg),
+    gregorianFormatted: gregFormatted,
+    daysFromToday,
+    age,
+    ageHebrew,
+    milestone,
+    parasha,
+    renderedTitle,
+    renderedDescription,
+    isAdarDuplicate,
+    isTimed,
+    startTime: cleanStartTime || undefined,
+    endTime: cleanEndTime || undefined,
+    recurrenceFrequency,
+    monthlyIndex,
+    monthlyTotal,
+    isShabbatOrChag: holyInfo.isShabbat || holyInfo.isChag,
+    holyDayLabel: holyInfo.label,
+    reminderInfo,
+  };
+}
+
 export function computeOccurrencesForEvent(
   event: HebrewEventDoc,
   list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
@@ -526,6 +741,79 @@ export function computeOccurrencesForEvent(
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  // Branch A: Monthly Hebrew Recurrence
+  if (event.recurrenceFrequency === 'monthly') {
+    const totalMonths = Math.max(1, Math.min(120, Math.floor(event.monthlyCount || 12)));
+    let curMonth = event.hebMonth;
+    let curYear = event.hebYear > 0 ? event.hebYear : baseHebYear;
+    const basePair =
+      list.templates[event.eventType] ||
+      DEFAULT_TEMPLATES[event.eventType] ||
+      DEFAULT_TEMPLATES.birthday;
+
+    for (let i = 0; i < totalMonths; i++) {
+      const maxDays = getDaysInHebrewMonthSafe(curMonth, curYear);
+      const day = Math.min(Math.max(1, event.hebDay), maxDays);
+      results.push(
+        buildOccurrenceRecord({
+          occurrenceKey: `${event.id}_m_${curYear}_${curMonth}_${day}`,
+          event,
+          list,
+          targetYear: curYear,
+          targetMonth: curMonth,
+          targetDay: day,
+          age: null,
+          pair: basePair,
+          milestone: null,
+          today,
+          recurrenceFrequency: 'monthly',
+          monthlyIndex: i + 1,
+          monthlyTotal: totalMonths,
+        })
+      );
+      const next = stepHebrewMonth(curMonth, curYear);
+      curMonth = next.month;
+      curYear = next.year;
+    }
+
+    return results;
+  }
+
+  // Branch B: 11-Hebrew-Month Siyum Kaddish milestone for recent Yahrzeit
+  const allow11Months =
+    event.eventType === 'yahrzeit' &&
+    event.hebYear > 0 &&
+    list.milestones?.yahrzeit11Months !== false;
+  if (allow11Months) {
+    const m11 = compute11MonthYahrzeitDate(event.hebDay, event.hebMonth, event.hebYear);
+    if (m11) {
+      const hd11 = new HDate(m11.day, m11.month, m11.year);
+      const greg11 = hd11.greg();
+      greg11.setHours(0, 0, 0, 0);
+      const daysFromToday11 = Math.round((greg11.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (daysFromToday11 >= 0) {
+        const pair11 = list.templates.yahrzeit11Months || DEFAULT_TEMPLATES.yahrzeit11Months!;
+        results.push(
+          buildOccurrenceRecord({
+            occurrenceKey: `${event.id}_11m_${m11.year}_${m11.month}_${m11.day}`,
+            event,
+            list,
+            targetYear: m11.year,
+            targetMonth: m11.month,
+            targetDay: m11.day,
+            age: null,
+            pair: pair11,
+            milestone: 'yahrzeit11Months',
+            today,
+            recurrenceFrequency: 'yearly',
+            allowCustomOverride: false,
+          })
+        );
+      }
+    }
+  }
+
+  // Branch C: Yearly Hebrew Recurrence
   for (let offset = 0; offset < yearsCount; offset++) {
     const targetYear = baseHebYear + offset;
     if (event.hebYear > 0 && targetYear < event.hebYear) {
@@ -545,98 +833,30 @@ export function computeOccurrencesForEvent(
         targetYear,
         event.eventType
       );
-      const hd = new HDate(day, month, targetYear);
-      const greg = hd.greg();
-      greg.setHours(0, 0, 0, 0);
-
-      const diffMs = greg.getTime() - today.getTime();
-      const daysFromToday = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
       const rawAge = event.hebYear > 0 ? targetYear - event.hebYear : null;
       const age = rawAge !== null && rawAge > 0 ? rawAge : null;
-      const ageStr = age !== null ? String(age) : '';
-      const ageHebrew = age !== null ? gematriya(age) : '';
       const { pair, milestone } = selectTemplateForOccurrence(event, list, age);
 
-      const fullName = [event.firstName, event.lastName].filter(Boolean).join(' ').trim();
-      const hebFormatted = formatHebrewDate(day, month, targetYear);
-      const sourceFormatted = formatHebrewDate(event.hebDay, event.hebMonth, event.hebYear);
-      const gregFormatted = formatGregorianDate(greg);
-      const parasha = getParashaForHDate(hd);
-      const { cleanNotes, customTitle, customDescription } = decodeEventNotes(event.notes);
-
-      const genderPhrase =
-        event.gender === 'female'
-          ? 'לרגל הגיעה לגיל'
-          : event.gender === 'male'
-          ? 'לרגל הגיעו לגיל'
-          : 'לרגל גיל';
-      const arrivedVerb =
-        event.gender === 'female' ? 'הגיעה' : event.gender === 'male' ? 'הגיעו' : 'הגעה';
-      const benBat =
-        event.gender === 'female' ? 'בת' : event.gender === 'male' ? 'בן' : '';
-      const hisHer =
-        event.gender === 'female' ? 'שלה' : event.gender === 'male' ? 'שלו' : '';
-
-      const templateVars: Record<string, string> = {
-        'שם פרטי': event.firstName || '',
-        'שם משפחה': event.lastName || '',
-        'שם מלא': fullName,
-        'שנה': ageStr,
-        'גיל': ageStr,
-        'גיל_באותיות': ageHebrew,
-        'לרגל_גיל': genderPhrase,
-        'הגיעו': arrivedVerb,
-        'בן_בת': benBat,
-        'שלו_שלה': hisHer,
-        'תאריך_עברי': hebFormatted,
-        'תאריך_מקור': sourceFormatted,
-        'תאריך_לועזי': gregFormatted,
-        'פרשה': parasha,
-        'סוג_אירוע': EVENT_TYPE_LABELS[event.eventType],
-        'הערות': cleanNotes,
-      };
-
-      const titleTemplate = customTitle.trim() ? customTitle : pair.title;
-      const descTemplate = customDescription.trim() ? customDescription : pair.description;
-
-      const renderedTitle = renderTemplateText(titleTemplate, templateVars, event.gender);
-      let renderedDescription = renderTemplateText(descTemplate, templateVars, event.gender);
-      if (!customDescription.trim() && cleanNotes.trim() && !descTemplate.includes('{{הערות}}')) {
-        renderedDescription = renderedDescription
-          ? `${renderedDescription} · ${cleanNotes.trim()}`
-          : cleanNotes.trim();
-      }
-
-      const holyInfo = isShabbatOrSpecifiedChag(greg);
-      const reminderInfo = computeReminderForDate(greg, list.reminderSettings);
-
-      results.push({
-        occurrenceKey: `${event.id}_${targetYear}_${month}_${day}`,
-        eventId: event.id,
-        event,
-        targetHebYear: targetYear,
-        targetHebMonth: month,
-        targetHebDay: day,
-        hebrewDateFormatted: hebFormatted,
-        gregorianDate: greg,
-        gregorianIso: toIsoDateString(greg),
-        gregorianFormatted: gregFormatted,
-        daysFromToday,
-        age,
-        ageHebrew,
-        milestone,
-        parasha,
-        renderedTitle,
-        renderedDescription,
-        isAdarDuplicate: targetMonths.length > 1 && idx > 0,
-        isShabbatOrChag: holyInfo.isShabbat || holyInfo.isChag,
-        holyDayLabel: holyInfo.label,
-        reminderInfo,
-      });
+      results.push(
+        buildOccurrenceRecord({
+          occurrenceKey: `${event.id}_${targetYear}_${month}_${day}`,
+          event,
+          list,
+          targetYear,
+          targetMonth: month,
+          targetDay: day,
+          age,
+          pair,
+          milestone,
+          today,
+          isAdarDuplicate: targetMonths.length > 1 && idx > 0,
+          recurrenceFrequency: 'yearly',
+        })
+      );
     });
   }
 
+  results.sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
   return results;
 }
 
@@ -645,10 +865,11 @@ export function getNextOccurrenceForEvent(
   list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>
 ): ComputedOccurrence | null {
   const currentYear = getCurrentHebrewYear();
+  const startYr = event.recurrenceFrequency === 'monthly' ? currentYear : currentYear - 1;
   const occs = computeOccurrencesForEvent(
     event,
     { ...list, yearsAhead: Math.max(2, list.yearsAhead) },
-    currentYear - 1
+    startYr
   );
   const upcoming = occs.filter((o) => o.daysFromToday >= 0);
   upcoming.sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
@@ -686,6 +907,10 @@ export function computeListSyncSignature(
       hy: e.hebYear,
       ap: e.adarPreference,
       m: e.enableMilestones,
+      st: e.startTime || '',
+      et: e.endTime || '',
+      rf: e.recurrenceFrequency || 'yearly',
+      mc: e.monthlyCount || 0,
       n: e.notes,
     }));
   const payload = JSON.stringify({
