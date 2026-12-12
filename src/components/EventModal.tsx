@@ -23,6 +23,7 @@ import {
   encodeEventNotes,
   formatGregorianDate,
   formatHebrewDate,
+  formatRoundMilestoneLabel,
   formatTimeRange,
   getCurrentHebrewYear,
   isRegularAdarEvent,
@@ -256,7 +257,7 @@ export const EventModal: React.FC<EventModalProps> = ({
     };
     const occs = computeOccurrencesForEvent(mockEvent, {
       ...list,
-      yearsAhead: 1,
+      yearsAhead: 2,
     });
     return occs.find((o) => o.daysFromToday >= 0) || occs[0] || null;
   }, [
@@ -813,7 +814,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                       onChange={(e) => setEnableMilestones(e.target.checked)}
                       className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                     />
-                    <span>הדגש ציוני דרך (חלאקה 3, בת/בר מצווה 12/13)</span>
+                    <span>הדגש ציוני דרך (חלאקה 3, בת/בר מצווה 12/13, שנים עגולות)</span>
                   </label>
                 </div>
               )}
@@ -917,13 +918,20 @@ export const EventModal: React.FC<EventModalProps> = ({
           {/* Live Rendered Preview */}
           {liveRenderedPreview && (
             <div className="p-4 rounded-xl surface-inset space-y-1">
-              <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                תצוגה מקדימה למועד הקרוב ({liveRenderedPreview.gregorianFormatted} ·{' '}
-                {liveRenderedPreview.hebrewDateFormatted}
-                {liveRenderedPreview.isTimed && liveRenderedPreview.startTime
-                  ? ` · ${formatTimeRange(liveRenderedPreview.startTime, liveRenderedPreview.endTime)}`
-                  : ''}
-                )
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                <span>
+                  תצוגה מקדימה למועד הקרוב ({liveRenderedPreview.gregorianFormatted} ·{' '}
+                  {liveRenderedPreview.hebrewDateFormatted}
+                  {liveRenderedPreview.isTimed && liveRenderedPreview.startTime
+                    ? ` · ${formatTimeRange(liveRenderedPreview.startTime, liveRenderedPreview.endTime)}`
+                    : ''}
+                  )
+                </span>
+                {liveRenderedPreview.milestone === 'roundYear' && (
+                  <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-semibold">
+                    ★ {formatRoundMilestoneLabel(eventType, liveRenderedPreview.age)}
+                  </span>
+                )}
               </div>
               <div className="text-sm font-semibold text-purple-950 dark:text-amber-50">
                 {liveRenderedPreview.renderedTitle}
