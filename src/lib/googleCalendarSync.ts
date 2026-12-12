@@ -142,6 +142,7 @@ function buildCalendarEventPayload(
     description: occ.renderedDescription,
     start: startField,
     end: endField,
+    ...(occ.milestone === 'roundYear' ? { colorId: '5' } : {}),
     transparency: isTimed ? 'opaque' : 'transparent',
     reminders,
     extendedProperties: {

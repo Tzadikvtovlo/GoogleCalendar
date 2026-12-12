@@ -110,7 +110,8 @@ export function generateIcsContent(
     const startDate = occ.gregorianDate;
     const isTimed = Boolean(occ.isTimed && isValidTimeHHMM(occ.startTime));
     const uid = `${occ.occurrenceKey}@luach-ivri.app`;
-    const category = EVENT_TYPE_LABELS[occ.event.eventType] || 'אירוע עברי';
+    const baseCategory = EVENT_TYPE_LABELS[occ.event.eventType] || 'אירוע עברי';
+    const category = occ.milestone === 'roundYear' ? `${baseCategory},שנה עגולה` : baseCategory;
 
     lines.push('BEGIN:VEVENT');
     lines.push(foldIcsLine(`UID:${uid}`));

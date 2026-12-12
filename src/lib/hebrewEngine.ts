@@ -562,6 +562,22 @@ export function renderTemplateText(
     .trim();
 }
 
+export function isRoundMilestoneAge(eventType: EventType, age: number | null): boolean {
+  if (age === null || age < 10) return false;
+  if (eventType === 'birthday') return age % 10 === 0;
+  if (eventType === 'anniversary') return age % 10 === 0 || age === 25;
+  if (eventType === 'unspecified') return age % 10 === 0;
+  return false;
+}
+
+export function formatRoundMilestoneLabel(eventType: EventType, age: number | null): string {
+  if (eventType === 'anniversary') {
+    if (age === 25) return 'חתונת הכסף (25)';
+    if (age === 50) return 'חתונת הזהב (50)';
+  }
+  return age !== null ? `עגול (${age})` : 'תאריך עגול';
+}
+
 function selectTemplateForOccurrence(
   event: HebrewEventDoc,
   list: Pick<EventListDoc, 'templates' | 'milestones'>,
@@ -578,6 +594,29 @@ function selectTemplateForOccurrence(
       return { pair: list.templates.barMitzvah, milestone: 'barMitzvah' };
     }
   }
+
+  const roundEnabled = list.milestones?.roundYears !== false;
+  if (roundEnabled && isRoundMilestoneAge(event.eventType, age)) {
+    if (event.eventType === 'birthday' && event.enableMilestones) {
+      return {
+        pair: list.templates.roundBirthday || DEFAULT_TEMPLATES.roundBirthday!,
+        milestone: 'roundYear',
+      };
+    }
+    if (event.eventType === 'anniversary') {
+      return {
+        pair: list.templates.roundAnniversary || DEFAULT_TEMPLATES.roundAnniversary!,
+        milestone: 'roundYear',
+      };
+    }
+    if (event.eventType === 'unspecified') {
+      return {
+        pair: list.templates.unspecified || DEFAULT_TEMPLATES.unspecified!,
+        milestone: 'roundYear',
+      };
+    }
+  }
+
   return { pair: list.templates[event.eventType] || DEFAULT_TEMPLATES[event.eventType] || DEFAULT_TEMPLATES.birthday, milestone: null };
 }
 

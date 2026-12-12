@@ -394,6 +394,8 @@ function sanitizeTemplates(t: EventTemplates): EventTemplates {
     batMitzvah: cleanPair(t.batMitzvah || DEFAULT_TEMPLATES.batMitzvah),
     barMitzvah: cleanPair(t.barMitzvah || DEFAULT_TEMPLATES.barMitzvah),
     yahrzeit11Months: cleanPair(t.yahrzeit11Months || DEFAULT_TEMPLATES.yahrzeit11Months),
+    roundBirthday: cleanPair(t.roundBirthday || DEFAULT_TEMPLATES.roundBirthday),
+    roundAnniversary: cleanPair(t.roundAnniversary || DEFAULT_TEMPLATES.roundAnniversary),
   };
 }
 
@@ -510,6 +512,7 @@ export async function createEventList(
         batMitzvah: true,
         barMitzvah: true,
         yahrzeit11Months: true,
+        roundYears: true,
         ...(input.milestones || {}),
       },
       templates: sanitizeTemplates(input.templates || DEFAULT_TEMPLATES),
@@ -558,6 +561,7 @@ export async function updateListSettings(
             batMitzvah: Boolean(updates.milestones.batMitzvah),
             barMitzvah: Boolean(updates.milestones.barMitzvah),
             yahrzeit11Months: updates.milestones.yahrzeit11Months !== false,
+            roundYears: updates.milestones.roundYears !== false,
           },
           templates: sanitizeTemplates(updates.templates),
           ...(updates.reminderSettings
@@ -1006,6 +1010,7 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
         batMitzvah: true,
         barMitzvah: true,
         yahrzeit11Months: true,
+        roundYears: true,
         ...(data.milestones || {}),
       },
       templates: data.templates,

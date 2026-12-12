@@ -9,6 +9,7 @@ import {
 import {
   decodeEventNotes,
   formatHebrewDate,
+  formatRoundMilestoneLabel,
   formatTimeRange,
   getHebrewMonthName,
   getNextOccurrenceForEvent,
@@ -43,6 +44,18 @@ export function exportEventsToExcel(
       'מועד קרוב (לועזי)': nextOcc ? nextOcc.gregorianFormatted : '',
       'מועד קרוב (עברי)': nextOcc ? nextOcc.hebrewDateFormatted : '',
       'גיל / שנה קרובה': nextOcc && nextOcc.age !== null ? nextOcc.age : '',
+      'ציון דרך קרוב':
+        nextOcc?.milestone === 'roundYear'
+          ? formatRoundMilestoneLabel(ev.eventType, nextOcc.age)
+          : nextOcc?.milestone === 'chalakah'
+          ? 'חלאקה (3)'
+          : nextOcc?.milestone === 'batMitzvah'
+          ? 'בת מצווה (12)'
+          : nextOcc?.milestone === 'barMitzvah'
+          ? 'בר מצווה (13)'
+          : nextOcc?.milestone === 'yahrzeit11Months'
+          ? 'סיום י״א חודש'
+          : '',
       'הערות': decoded.cleanNotes || '',
     };
   });
@@ -52,7 +65,7 @@ export function exportEventsToExcel(
     { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 10 },
     { wch: 13 }, { wch: 11 }, { wch: 20 }, { wch: 9 },
     { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 16 },
-    { wch: 20 }, { wch: 14 }, { wch: 28 },
+    { wch: 20 }, { wch: 14 }, { wch: 18 }, { wch: 28 },
   ];
   const wb = XLSX.utils.book_new();
   wb.Workbook = { Views: [{ RTL: true }] };
