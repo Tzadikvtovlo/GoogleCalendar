@@ -47,7 +47,7 @@ service cloud.firestore {
     function isValidTemplates(templates) {
       return templates is map
         && templates.keys().hasAll(['birthday', 'anniversary', 'yahrzeit', 'chalakah', 'batMitzvah', 'barMitzvah'])
-        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified', 'chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months'])
+        && templates.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified', 'chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months', 'roundBirthday', 'roundAnniversary'])
         && isValidTemplatePair(templates.birthday)
         && isValidTemplatePair(templates.anniversary)
         && isValidTemplatePair(templates.yahrzeit)
@@ -55,17 +55,20 @@ service cloud.firestore {
         && isValidTemplatePair(templates.chalakah)
         && isValidTemplatePair(templates.batMitzvah)
         && isValidTemplatePair(templates.barMitzvah)
-        && (!templates.keys().hasAny(['yahrzeit11Months']) || isValidTemplatePair(templates.yahrzeit11Months));
+        && (!templates.keys().hasAny(['yahrzeit11Months']) || isValidTemplatePair(templates.yahrzeit11Months))
+        && (!templates.keys().hasAny(['roundBirthday']) || isValidTemplatePair(templates.roundBirthday))
+        && (!templates.keys().hasAny(['roundAnniversary']) || isValidTemplatePair(templates.roundAnniversary));
     }
 
     function isValidMilestones(m) {
       return m is map
         && m.keys().hasAll(['chalakah', 'batMitzvah', 'barMitzvah'])
-        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months'])
+        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months', 'roundYears'])
         && m.chalakah is bool
         && m.batMitzvah is bool
         && m.barMitzvah is bool
-        && (!m.keys().hasAny(['yahrzeit11Months']) || m.yahrzeit11Months is bool);
+        && (!m.keys().hasAny(['yahrzeit11Months']) || m.yahrzeit11Months is bool)
+        && (!m.keys().hasAny(['roundYears']) || m.roundYears is bool);
     }
 
     function isValidTimeHHMM(val) {

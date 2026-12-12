@@ -7,7 +7,11 @@ import {
   EventType,
   HebrewEventDoc,
 } from '../types/calendar';
-import { computeAllUpcomingOccurrences, formatTimeRange } from '../lib/hebrewEngine';
+import {
+  computeAllUpcomingOccurrences,
+  formatRoundMilestoneLabel,
+  formatTimeRange,
+} from '../lib/hebrewEngine';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
 
 interface TimelineDisplayPageProps {
@@ -101,11 +105,13 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
     downloadIcsFile(list.name, ics);
   };
 
-  const milestoneBadge = (m: (typeof allOccurrences)[number]['milestone']) => {
+  const milestoneBadge = (occ: (typeof allOccurrences)[number]) => {
+    const m = occ.milestone;
     if (m === 'chalakah') return 'חלאקה';
     if (m === 'batMitzvah') return 'בת מצווה';
     if (m === 'barMitzvah') return 'בר מצווה';
     if (m === 'yahrzeit11Months') return 'סיום י״א חודש';
+    if (m === 'roundYear') return `★ ${formatRoundMilestoneLabel(occ.event.eventType, occ.age)}`;
     return null;
   };
 
@@ -250,11 +256,15 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
 
               <div className="divide-y divide-amber-800/12 dark:divide-amber-400/12">
                 {group.items.map((occ) => {
-                  const mLabel = milestoneBadge(occ.milestone);
+                  const mLabel = milestoneBadge(occ);
                   return (
                     <div
                       key={occ.occurrenceKey}
-                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        occ.milestone === 'roundYear'
+                          ? 'bg-amber-50/55 dark:bg-amber-950/20'
+                          : ''
+                      }`}
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600 dark:text-purple-200/75">

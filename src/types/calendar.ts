@@ -57,6 +57,8 @@ export interface EventTemplates {
   batMitzvah: TemplatePair;
   barMitzvah: TemplatePair;
   yahrzeit11Months?: TemplatePair;
+  roundBirthday?: TemplatePair;
+  roundAnniversary?: TemplatePair;
 }
 
 export interface MilestoneSettings {
@@ -64,6 +66,7 @@ export interface MilestoneSettings {
   batMitzvah: boolean;
   barMitzvah: boolean;
   yahrzeit11Months?: boolean;
+  roundYears?: boolean;
 }
 
 export interface EventListDoc {
@@ -118,6 +121,7 @@ export type MilestoneType =
   | 'batMitzvah'
   | 'barMitzvah'
   | 'yahrzeit11Months'
+  | 'roundYear'
   | null;
 
 export interface OccurrenceReminderInfo {
@@ -226,6 +230,16 @@ export const DEFAULT_TEMPLATES: EventTemplates = {
     title: 'סיום י״א חודש — {{שם מלא}}',
     description:
       'סיום אמירת קדיש (י״א חודש מפטירת {{שם מלא}}) · תאריך עברי: {{תאריך_עברי}} · (יש הנוהגים להפסיק יום קודם) · {{הערות}}',
+  },
+  roundBirthday: {
+    title: 'יום הולדת עגול {{שנה}} ל{{שם מלא}}!',
+    description:
+      'חוגגים עשור עגול! מזל טוב ל{{שם מלא}} {{לרגל_גיל}} {{שנה}} ({{גיל_באותיות}}) · תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
+  },
+  roundAnniversary: {
+    title: 'יום נישואין עגול ({{שנה}} שנים) — {{שם מלא}}!',
+    description:
+      'ברכות חמות לרגל {{שנה}} שנות נישואין ({{גיל_באותיות}}) · תאריך עברי: {{תאריך_עברי}} · פרשת {{פרשה}} · {{הערות}}',
   },
 };
 

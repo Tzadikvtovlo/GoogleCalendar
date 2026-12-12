@@ -301,6 +301,22 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
             <label className="flex items-start gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
               <input
                 type="checkbox"
+                checked={milestones.roundYears !== false}
+                onChange={(e) =>
+                  setMilestones((m) => ({ ...m, roundYears: e.target.checked }))
+                }
+                className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40"
+              />
+              <span>
+                <span>הדגשת שנים עגולות (10, 20, 25, 30...)</span>
+                <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5 leading-relaxed">
+                  סימון מיוחד, ניסוח חגיגי והדגשה ביומן בימי הולדת עגולים (10, 20, 30...) ובימי נישואין עגולים (10, 20, 25, 30...).
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
+              <input
+                type="checkbox"
                 checked={milestones.yahrzeit11Months !== false}
                 onChange={(e) =>
                   setMilestones((m) => ({ ...m, yahrzeit11Months: e.target.checked }))

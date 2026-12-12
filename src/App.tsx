@@ -71,7 +71,7 @@ const DEMO_LIST: EventListDoc = {
   description: 'נשמרת במחשב שלך לעבודה מלאה גם ללא חיבור לאינטרנט',
   yearsAhead: 10,
   defaultAdarPreference: 'adar_b',
-  milestones: { chalakah: true, batMitzvah: true, barMitzvah: true, yahrzeit11Months: true },
+  milestones: { chalakah: true, batMitzvah: true, barMitzvah: true, yahrzeit11Months: true, roundYears: true },
   templates: DEFAULT_TEMPLATES,
   googleCalendarId: '',
   googleCalendarSummary: '',

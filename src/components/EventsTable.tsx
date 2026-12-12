@@ -28,6 +28,7 @@ import { YearsAheadControl } from './YearsAheadControl';
 import {
   decodeEventNotes,
   formatHebrewDate,
+  formatRoundMilestoneLabel,
   formatTimeRange,
   getNextOccurrenceForEvent,
   isRegularAdarEvent,
@@ -213,11 +214,16 @@ export const EventsTable: React.FC<EventsTableProps> = ({
     return `בעוד ${days} ימים`;
   };
 
-  const milestoneText = (m: ComputedOccurrence['milestone']) => {
+  const milestoneText = (
+    m: ComputedOccurrence['milestone'],
+    age: number | null,
+    eventType: HebrewEventDoc['eventType']
+  ) => {
     if (m === 'chalakah') return 'חלאקה (3)';
     if (m === 'batMitzvah') return 'בת מצווה (12)';
     if (m === 'barMitzvah') return 'בר מצווה (13)';
     if (m === 'yahrzeit11Months') return 'סיום י״א חודש';
+    if (m === 'roundYear') return `★ ${formatRoundMilestoneLabel(eventType, age)}`;
     return null;
   };
 
@@ -527,7 +533,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                     fullName,
                     sourceHebFormatted,
                   }) => {
-                    const mLabel = nextOcc ? milestoneText(nextOcc.milestone) : null;
+                    const mLabel = nextOcc ? milestoneText(nextOcc.milestone, nextOcc.age, event.eventType) : null;
                     const isMonthly = event.recurrenceFrequency === 'monthly';
                     const timeRange = formatTimeRange(event.startTime, event.endTime);
                     const hasSettingsInfo = Boolean(
