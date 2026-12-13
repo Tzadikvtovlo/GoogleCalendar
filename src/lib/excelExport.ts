@@ -13,15 +13,18 @@ import {
   formatTimeRange,
   getHebrewMonthName,
   getNextOccurrenceForEvent,
+  resolveEventContact,
 } from './hebrewEngine';
 
 export function exportEventsToExcel(
   list: EventListDoc,
-  events: HebrewEventDoc[]
+  events: HebrewEventDoc[],
+  contacts?: import('../types/calendar').ContactDoc[]
 ): void {
   const rows = events.map((ev) => {
-    const nextOcc = getNextOccurrenceForEvent(ev, list);
+    const nextOcc = getNextOccurrenceForEvent(ev, list, contacts);
     const decoded = decodeEventNotes(ev.notes);
+    const rc = resolveEventContact(ev, contacts);
     const gregDateStr =
       ev.gregDay > 0 && ev.gregMonth > 0
         ? `${String(ev.gregDay).padStart(2, '0')}/${String(ev.gregMonth).padStart(2, '0')}${ev.gregYear > 0 ? `/${ev.gregYear}` : ''}`
@@ -56,6 +59,8 @@ export function exportEventsToExcel(
           : nextOcc?.milestone === 'yahrzeit11Months'
           ? 'סיום י״א חודש'
           : '',
+      'אימייל': rc.email || '',
+      'טלפון': rc.phone || '',
       'הערות': decoded.cleanNotes || '',
     };
   });
@@ -65,7 +70,7 @@ export function exportEventsToExcel(
     { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 10 },
     { wch: 13 }, { wch: 11 }, { wch: 20 }, { wch: 9 },
     { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 20 }, { wch: 18 }, { wch: 16 },
-    { wch: 20 }, { wch: 14 }, { wch: 18 }, { wch: 28 },
+    { wch: 20 }, { wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 16 }, { wch: 28 },
   ];
   const wb = XLSX.utils.book_new();
   wb.Workbook = { Views: [{ RTL: true }] };

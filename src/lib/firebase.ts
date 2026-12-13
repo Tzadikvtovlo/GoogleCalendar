@@ -30,15 +30,26 @@ export const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
 ];
 
+export const CONTACTS_READ_SCOPES = [
+  'https://www.googleapis.com/auth/contacts.readonly',
+];
+
+export const CONTACTS_WRITE_SCOPES = [
+  'https://www.googleapis.com/auth/contacts',
+];
+
 // Basic identity-only provider for general app sign-in (openid / email / profile)
 const loginProvider = new GoogleAuthProvider();
 loginProvider.addScope('openid');
 loginProvider.addScope('email');
 loginProvider.addScope('profile');
 
-// Strict in-memory caching only for Calendar OAuth access token
+// Strict in-memory caching only for Calendar & Contacts OAuth access tokens
 let cachedAccessToken: string | null = null;
 let cachedTokenExpiresAt = 0;
+let cachedContactsToken: string | null = null;
+let cachedContactsScopeMode: 'read' | 'write' | null = null;
+let cachedContactsExpiresAt = 0;
 
 interface GisTokenResponse {
   access_token?: string;
@@ -198,6 +209,9 @@ export function initAuthListener(
     if (!user) {
       cachedAccessToken = null;
       cachedTokenExpiresAt = 0;
+      cachedContactsToken = null;
+      cachedContactsScopeMode = null;
+      cachedContactsExpiresAt = 0;
       onUserChange(null, null);
     } else {
       onUserChange(user, getAccessToken());
@@ -292,9 +306,88 @@ export function getAccessToken(): string | null {
   return null;
 }
 
+export function getContactsAccessToken(requiredMode: 'read' | 'write' = 'read'): string | null {
+  if (cachedContactsToken && Date.now() < cachedContactsExpiresAt) {
+    if (requiredMode === 'read' || cachedContactsScopeMode === 'write') {
+      return cachedContactsToken;
+    }
+  }
+  return null;
+}
+
+export async function authorizeContactsToken(mode: 'read' | 'write' = 'read'): Promise<string> {
+  if (!isFirebaseConfigured) {
+    throw new Error('חיבור Firebase טרם הוגדר בפרויקט זה.');
+  }
+  const existing = getContactsAccessToken(mode);
+  if (existing) return existing;
+
+  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+  if (!clientId) {
+    throw new Error('מזהה OAuth Client חסר בהגדרות המערכת.');
+  }
+
+  await loadGsiScript();
+  const g = (window as unknown as { google?: GoogleIdentityGlobal }).google;
+  const initTokenClient = g?.accounts?.oauth2?.initTokenClient;
+  if (!initTokenClient) {
+    throw new Error('לא ניתן לאתחל את חלון הרשאת Google Contacts.');
+  }
+
+  const userEmail = auth?.currentUser?.email || undefined;
+  const scopes = mode === 'write' ? CONTACTS_WRITE_SCOPES : CONTACTS_READ_SCOPES;
+
+  return await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const client = initTokenClient({
+      client_id: clientId,
+      scope: scopes.join(' '),
+      hint: userEmail,
+      prompt: 'consent',
+      callback: (resp) => {
+        if (settled) return;
+        settled = true;
+        if (resp.error) {
+          reject(new Error(resp.error_description || resp.error));
+          return;
+        }
+        if (!resp.access_token) {
+          reject(new Error('לא התקבל אישור גישה לאנשי הקשר ב-Google'));
+          return;
+        }
+        const ttlSec = Math.max(60, Number(resp.expires_in || 3600) - 60);
+        cachedContactsToken = resp.access_token;
+        cachedContactsScopeMode = mode;
+        cachedContactsExpiresAt = Date.now() + ttlSec * 1000;
+        resolve(resp.access_token);
+      },
+      error_callback: (err) => {
+        if (settled) return;
+        settled = true;
+        const t = String(err?.type || '');
+        if (t === 'popup_failed_to_open') {
+          reject(new Error('popup-blocked: הדפדפן חסם את החלון הקופץ של Google.'));
+        } else if (t === 'popup_closed') {
+          reject(new Error('popup-closed-by-user: חלון ההרשאה נסגר לפני השלמת האישור.'));
+        } else {
+          reject(new Error(err?.message || t || 'שגיאה בקבלת הרשאה לאנשי קשר ב-Google'));
+        }
+      },
+    });
+
+    client.requestAccessToken({
+      prompt: 'consent',
+      ...(userEmail ? { hint: userEmail } : {}),
+    });
+  });
+}
+
 export async function logoutUser(): Promise<void> {
   cachedAccessToken = null;
   cachedTokenExpiresAt = 0;
+  cachedContactsToken = null;
+  cachedContactsScopeMode = null;
+  cachedContactsExpiresAt = 0;
   if (auth) {
     await signOut(auth);
   }

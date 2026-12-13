@@ -3,6 +3,7 @@ import { Sedra } from '@hebcal/core';
 import {
   AdarPreference,
   ComputedOccurrence,
+  ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EVENT_TYPE_LABELS,
@@ -552,6 +553,14 @@ export function renderTemplateText(
       .replace(/גיל\s*,/g, ',');
   }
 
+  if (!vars['כתובת מייל']) {
+    result = result
+      .replace(/[,·\-–|]?\s*(?:ניתן לשלוח ברכות ל[-־]?|ברכות ל[-־]?|כתובת מייל[:：]?|מייל[:：]?|אימייל[:：]?)\s*(?=[·,.\-–]|$)/g, '');
+  }
+  if (!vars['טלפון']) {
+    result = result
+      .replace(/[,·\-–|]?\s*(?:להתקשרות[:：]?|בטלפון[:：]?|למספר[:：]?|טלפון[:：]?|נייד[:：]?)\s*(?=[·,.\-–]|$)/g, '');
+  }
   return result
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+,/g, ',')
@@ -620,6 +629,38 @@ function selectTemplateForOccurrence(
   return { pair: list.templates[event.eventType] || DEFAULT_TEMPLATES[event.eventType] || DEFAULT_TEMPLATES.birthday, milestone: null };
 }
 
+export function resolveEventContact(
+  event: HebrewEventDoc,
+  contacts?: ContactDoc[]
+): { email: string; phone: string; contact?: ContactDoc } {
+  const directEmail = (event.email || '').trim();
+  const directPhone = (event.phone || '').trim();
+  let matched: ContactDoc | undefined;
+  if (contacts && contacts.length > 0) {
+    if (event.contactId) {
+      matched = contacts.find((c) => c.id === event.contactId);
+    }
+    if (!matched) {
+      const fullNameNorm = [event.firstName, event.lastName]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+        .toLowerCase();
+      if (fullNameNorm) {
+        matched = contacts.find((c) => {
+          const cName = [c.firstName, c.lastName].filter(Boolean).join(' ').trim().toLowerCase();
+          return cName === fullNameNorm;
+        });
+      }
+    }
+  }
+  return {
+    email: directEmail || (matched?.email || '').trim(),
+    phone: directPhone || (matched?.phone || '').trim(),
+    contact: matched,
+  };
+}
+
 function buildOccurrenceRecord(params: {
   occurrenceKey: string;
   event: HebrewEventDoc;
@@ -636,6 +677,7 @@ function buildOccurrenceRecord(params: {
   monthlyIndex?: number;
   monthlyTotal?: number;
   allowCustomOverride?: boolean;
+  contacts?: ContactDoc[];
 }): ComputedOccurrence {
   const {
     occurrenceKey,
@@ -653,6 +695,7 @@ function buildOccurrenceRecord(params: {
     monthlyIndex,
     monthlyTotal,
     allowCustomOverride = true,
+    contacts,
   } = params;
 
   const hd = new HDate(targetDay, targetMonth, targetYear);
@@ -677,6 +720,7 @@ function buildOccurrenceRecord(params: {
     cleanStartTime && isValidTimeHHMM(event.endTime) ? event.endTime.trim() : '';
   const isTimed = Boolean(cleanStartTime);
   const timeRangeStr = formatTimeRange(cleanStartTime, cleanEndTime);
+  const resolvedContact = resolveEventContact(event, contacts);
 
   const genderPhrase =
     event.gender === 'female'
@@ -708,6 +752,16 @@ function buildOccurrenceRecord(params: {
     'פרשה': parasha,
     'סוג_אירוע': EVENT_TYPE_LABELS[event.eventType],
     'שעה': timeRangeStr,
+    'כתובת מייל': resolvedContact.email,
+    'כתובת_מייל': resolvedContact.email,
+    'מייל': resolvedContact.email,
+    'אימייל': resolvedContact.email,
+    'email': resolvedContact.email,
+    'טלפון': resolvedContact.phone,
+    'נייד': resolvedContact.phone,
+    'מספר טלפון': resolvedContact.phone,
+    'מספר_טלפון': resolvedContact.phone,
+    'phone': resolvedContact.phone,
     'הערות': cleanNotes,
   };
 
@@ -765,13 +819,16 @@ function buildOccurrenceRecord(params: {
     isShabbatOrChag: holyInfo.isShabbat || holyInfo.isChag,
     holyDayLabel: holyInfo.label,
     reminderInfo,
+    resolvedEmail: resolvedContact.email || undefined,
+    resolvedPhone: resolvedContact.phone || undefined,
   };
 }
 
 export function computeOccurrencesForEvent(
   event: HebrewEventDoc,
   list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
-  startHebYear?: number
+  startHebYear?: number,
+  contacts?: ContactDoc[]
 ): ComputedOccurrence[] {
   const baseHebYear = startHebYear ?? getCurrentHebrewYear();
   const yearsCount = Math.max(1, Math.min(30, list.yearsAhead || 10));
@@ -808,6 +865,7 @@ export function computeOccurrencesForEvent(
           recurrenceFrequency: 'monthly',
           monthlyIndex: i + 1,
           monthlyTotal: totalMonths,
+          contacts,
         })
       );
       const next = stepHebrewMonth(curMonth, curYear);
@@ -846,6 +904,7 @@ export function computeOccurrencesForEvent(
             today,
             recurrenceFrequency: 'yearly',
             allowCustomOverride: false,
+            contacts,
           })
         );
       }
@@ -890,6 +949,7 @@ export function computeOccurrencesForEvent(
           today,
           isAdarDuplicate: targetMonths.length > 1 && idx > 0,
           recurrenceFrequency: 'yearly',
+          contacts,
         })
       );
     });
@@ -901,14 +961,16 @@ export function computeOccurrencesForEvent(
 
 export function getNextOccurrenceForEvent(
   event: HebrewEventDoc,
-  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
+  contacts?: ContactDoc[]
 ): ComputedOccurrence | null {
   const currentYear = getCurrentHebrewYear();
   const startYr = event.recurrenceFrequency === 'monthly' ? currentYear : currentYear - 1;
   const occs = computeOccurrencesForEvent(
     event,
     { ...list, yearsAhead: Math.max(2, list.yearsAhead) },
-    startYr
+    startYr,
+    contacts
   );
   const upcoming = occs.filter((o) => o.daysFromToday >= 0);
   upcoming.sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
@@ -917,12 +979,13 @@ export function getNextOccurrenceForEvent(
 
 export function computeAllUpcomingOccurrences(
   events: HebrewEventDoc[],
-  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>
+  list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
+  contacts?: ContactDoc[]
 ): ComputedOccurrence[] {
   const currentYear = getCurrentHebrewYear();
   const all: ComputedOccurrence[] = [];
   for (const ev of events) {
-    const occs = computeOccurrencesForEvent(ev, list, currentYear);
+    const occs = computeOccurrencesForEvent(ev, list, currentYear, contacts);
     all.push(...occs);
   }
   all.sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
@@ -931,27 +994,33 @@ export function computeAllUpcomingOccurrences(
 
 export function computeListSyncSignature(
   list: Pick<EventListDoc, 'yearsAhead' | 'defaultAdarPreference' | 'milestones' | 'templates' | 'reminderSettings'>,
-  events: HebrewEventDoc[]
+  events: HebrewEventDoc[],
+  contacts?: ContactDoc[]
 ): string {
   const sortedEvents = [...events]
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map((e) => ({
-      id: e.id,
-      fn: e.firstName,
-      ln: e.lastName,
-      t: e.eventType,
-      g: e.gender,
-      hd: e.hebDay,
-      hm: e.hebMonth,
-      hy: e.hebYear,
-      ap: e.adarPreference,
-      m: e.enableMilestones,
-      st: e.startTime || '',
-      et: e.endTime || '',
-      rf: e.recurrenceFrequency || 'yearly',
-      mc: e.monthlyCount || 0,
-      n: e.notes,
-    }));
+    .map((e) => {
+      const rc = resolveEventContact(e, contacts);
+      return {
+        id: e.id,
+        fn: e.firstName,
+        ln: e.lastName,
+        t: e.eventType,
+        g: e.gender,
+        hd: e.hebDay,
+        hm: e.hebMonth,
+        hy: e.hebYear,
+        ap: e.adarPreference,
+        m: e.enableMilestones,
+        st: e.startTime || '',
+        et: e.endTime || '',
+        rf: e.recurrenceFrequency || 'yearly',
+        mc: e.monthlyCount || 0,
+        em: rc.email,
+        ph: rc.phone,
+        n: e.notes,
+      };
+    });
   const payload = JSON.stringify({
     y: list.yearsAhead,
     ap: list.defaultAdarPreference,
@@ -1135,4 +1204,98 @@ export function parseHebrewDateString(raw: unknown): {
   }
 
   return { hebDay, hebMonth: foundMonth, hebYear };
+}
+
+// ---------- Greeting Composer & Monthly Digest Helpers ----------
+
+export function buildGreetingMessage(occ: ComputedOccurrence): {
+  subject: string;
+  body: string;
+} {
+  const fullName = [occ.event.firstName, occ.event.lastName].filter(Boolean).join(' ').trim();
+  const parashaPart = occ.parasha ? ` (פרשת ${occ.parasha})` : '';
+  if (occ.event.eventType === 'yahrzeit') {
+    if (occ.milestone === 'yahrzeit11Months') {
+      return {
+        subject: `סיום י״א חודש — ${fullName}`,
+        body: `תנחומים וזיכרון מכבד לציון סיום י״א החודש מפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}). תהא נשמתו צרורה בצרור החיים.`,
+      };
+    }
+    const yrStr = occ.age ? ` (שנה ${occ.age})` : '';
+    return {
+      subject: `לזכר ${fullName} — יום השנה${yrStr}`,
+      body: `ביום הזיכרון${yrStr} לפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}), שולחים חיבוק וניחומים. יהי זכרו ברוך.`,
+    };
+  }
+  if (occ.event.eventType === 'anniversary') {
+    const special =
+      occ.milestone === 'roundYear'
+        ? ` (${formatRoundMilestoneLabel('anniversary', occ.age)})`
+        : occ.age
+        ? ` לרגל ${occ.age} שנות נישואין`
+        : '';
+    return {
+      subject: `מזל טוב ליום הנישואין${special ? ' — ' + fullName : ''}`,
+      body: `מזל טוב וברכות חמות ל${fullName}${special}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted})! שתזכו לעוד שנים רבות של שמחה, בריאות ושלווה.`,
+    };
+  }
+  if (occ.event.eventType === 'birthday') {
+    let milestoneLine = '';
+    if (occ.milestone === 'barMitzvah') {
+      milestoneLine = ' לרגל הגיעו למצוות (בר מצווה, גיל 13)';
+    } else if (occ.milestone === 'batMitzvah') {
+      milestoneLine = ' לרגל הגיעה למצוות (בת מצווה, גיל 12)';
+    } else if (occ.milestone === 'chalakah') {
+      milestoneLine = ' לרגל חגיגת החלאקה (גיל 3)';
+    } else if (occ.milestone === 'roundYear' && occ.age) {
+      milestoneLine = ` לרגל חגיגת גיל ${occ.age} העגול`;
+    } else if (occ.age) {
+      const verb = occ.event.gender === 'female' ? 'הגיעה' : occ.event.gender === 'male' ? 'הגיעו' : '';
+      milestoneLine = verb ? ` לרגל ${verb} לגיל ${occ.age}` : ` לגיל ${occ.age}`;
+    }
+    return {
+      subject: `מזל טוב ל${fullName}!`,
+      body: `יום הולדת עברי שמח ומזל טוב ל${fullName}${milestoneLine}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted})! ברכות לבריאות, הצלחה ושנים טובות ומתוקות.`,
+    };
+  }
+  return {
+    subject: `תזכורת למועד: ${occ.renderedTitle}`,
+    body: `תזכורת עבור ${occ.renderedTitle} בתאריך ${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}).${occ.renderedDescription ? ' ' + occ.renderedDescription : ''}`,
+  };
+}
+
+export function buildMonthlyDigestText(
+  listName: string,
+  occurrences: ComputedOccurrence[],
+  daysWindow: number = 30
+): { subject: string; body: string } {
+  const upcoming = occurrences
+    .filter((o) => o.daysFromToday >= 0 && o.daysFromToday <= daysWindow)
+    .sort((a, b) => a.gregorianDate.getTime() - b.gregorianDate.getTime());
+  const subject = `סיכום מועדים עבריים ל-${daysWindow} הימים הקרובים — ${listName}`;
+  if (upcoming.length === 0) {
+    return {
+      subject,
+      body: `רשימה: ${listName}\nאין אירועים מתוכננים ב-${daysWindow} הימים הקרובים.`,
+    };
+  }
+  const lines = upcoming.map((o, idx) => {
+    const when =
+      o.daysFromToday === 0
+        ? 'היום'
+        : o.daysFromToday === 1
+        ? 'מחר'
+        : `בעוד ${o.daysFromToday} ימים`;
+    const contactParts = [
+      o.resolvedEmail ? `מייל: ${o.resolvedEmail}` : '',
+      o.resolvedPhone ? `טלפון: ${o.resolvedPhone}` : '',
+    ].filter(Boolean);
+    return `${idx + 1}. ${o.renderedTitle} | ${o.hebrewDateFormatted} (${o.gregorianFormatted}) — ${when}${
+      contactParts.length > 0 ? ` [${contactParts.join(' · ')}]` : ''
+    }`;
+  });
+  return {
+    subject,
+    body: `סיכום מועדים עבריים — ${listName} (${upcoming.length} אירועים ב-${daysWindow} הימים הקרובים):\n\n${lines.join('\n')}`,
+  };
 }
