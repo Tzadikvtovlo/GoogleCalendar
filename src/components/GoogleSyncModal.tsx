@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Download, RefreshCw, X } from 'lucide-react';
-import { DEFAULT_REMINDER_SETTINGS, EventListDoc, HebrewEventDoc, REMINDER_PRESET_LABELS } from '../types/calendar';
+import { ContactDoc, DEFAULT_REMINDER_SETTINGS, EventListDoc, HebrewEventDoc, REMINDER_PRESET_LABELS } from '../types/calendar';
 import { computeAllUpcomingOccurrences, computeListSyncSignature } from '../lib/hebrewEngine';
 import { authorizeCalendarToken, getAccessToken } from '../lib/firebase';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
@@ -17,6 +17,7 @@ interface GoogleSyncModalProps {
   open: boolean;
   list: EventListDoc;
   events: HebrewEventDoc[];
+  contacts?: ContactDoc[];
   onClose: () => void;
   onSyncComplete: (
     calendarId: string,
@@ -31,6 +32,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
   open,
   list,
   events,
+  contacts,
   onClose,
   onSyncComplete,
   onOpenReminderSettings,
@@ -55,10 +57,10 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
   const [error, setError] = useState('');
 
   const occurrences = useMemo(() => {
-    return computeAllUpcomingOccurrences(events, list).filter(
+    return computeAllUpcomingOccurrences(events, list, contacts).filter(
       (occ) => occ.daysFromToday >= 0
     );
-  }, [events, list]);
+  }, [events, list, contacts]);
 
   useEffect(() => {
     if (!open) return;
@@ -183,7 +185,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
       );
       setResult(res);
       const nowIso = new Date().toISOString().slice(0, 10);
-      const syncedHash = computeListSyncSignature(list, events);
+      const syncedHash = computeListSyncSignature(list, events, contacts);
       await onSyncComplete(plan.calendarId, plan.calendarSummary, nowIso, syncedHash);
     } catch (e: any) {
       setError(e?.message || 'שגיאה בביצוע הסנכרון ליומן גוגל');

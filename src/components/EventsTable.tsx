@@ -7,8 +7,11 @@ import {
   Copy,
   FileSpreadsheet,
   FileUp,
+  Inbox,
   Link2,
+  Mail,
   Pencil,
+  Phone,
   Plus,
   RefreshCw,
   Search,
@@ -19,6 +22,7 @@ import {
 import {
   ADAR_PREFERENCE_LABELS,
   ComputedOccurrence,
+  ContactDoc,
   EVENT_TYPE_LABELS,
   EventListDoc,
   EventType,
@@ -32,14 +36,18 @@ import {
   formatTimeRange,
   getNextOccurrenceForEvent,
   isRegularAdarEvent,
+  resolveEventContact,
 } from '../lib/hebrewEngine';
 
 interface EventsTableProps {
   list: EventListDoc;
   lists: EventListDoc[];
   events: HebrewEventDoc[];
+  contacts?: ContactDoc[];
   isLoading: boolean;
   hasPendingSync?: boolean;
+  pendingSubmissionsCount?: number;
+  onOpenSubmissionsInbox?: () => void;
   onAddEvent: () => void;
   onEditEvent: (event: HebrewEventDoc) => void;
   onDeleteEvent: (event: HebrewEventDoc) => void;
@@ -60,8 +68,11 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   list,
   lists,
   events,
+  contacts = [],
   isLoading,
   hasPendingSync = false,
+  pendingSubmissionsCount = 0,
+  onOpenSubmissionsInbox,
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
@@ -101,21 +112,23 @@ export const EventsTable: React.FC<EventsTableProps> = ({
 
   const enrichedRows = useMemo(() => {
     return events.map((ev) => {
-      const nextOcc: ComputedOccurrence | null = getNextOccurrenceForEvent(ev, list);
+      const nextOcc: ComputedOccurrence | null = getNextOccurrenceForEvent(ev, list, contacts);
       const decoded = decodeEventNotes(ev.notes);
+      const resolvedContact = resolveEventContact(ev, contacts);
       const showAdarPref = isRegularAdarEvent(ev.hebMonth, ev.hebYear);
 
       return {
         event: ev,
         nextOcc,
         decoded,
+        resolvedContact,
         showAdarPref,
         hasCustomWording: Boolean(decoded.customTitle || decoded.customDescription),
         fullName: [ev.firstName, ev.lastName].filter(Boolean).join(' ').trim(),
         sourceHebFormatted: formatHebrewDate(ev.hebDay, ev.hebMonth, ev.hebYear),
       };
     });
-  }, [events, list]);
+  }, [events, list, contacts]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -128,7 +141,9 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           row.sourceHebFormatted.toLowerCase().includes(q) ||
           row.decoded.cleanNotes.toLowerCase().includes(q) ||
           row.decoded.customTitle.toLowerCase().includes(q) ||
-          row.decoded.customDescription.toLowerCase().includes(q)
+          row.decoded.customDescription.toLowerCase().includes(q) ||
+          row.resolvedContact.email.toLowerCase().includes(q) ||
+          row.resolvedContact.phone.toLowerCase().includes(q)
         );
       })
       .sort((a, b) => {
@@ -272,6 +287,16 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               <FileSpreadsheet size={16} />
               <span>ייבוא מאקסל / Sheets</span>
             </button>
+            {pendingSubmissionsCount > 0 && onOpenSubmissionsInbox && (
+              <button
+                type="button"
+                onClick={onOpenSubmissionsInbox}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg border border-amber-600/50 dark:border-amber-400/50 bg-[#fcf3dc] dark:bg-[#2a1545] text-purple-950 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-purple-900/60 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Inbox size={16} />
+                <span>הצעות ממתינות ({pendingSubmissionsCount})</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onAddEvent}
@@ -528,6 +553,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                     event,
                     nextOcc,
                     decoded,
+                    resolvedContact,
                     showAdarPref,
                     hasCustomWording,
                     fullName,
@@ -584,6 +610,29 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                               </>
                             )}
                           </div>
+                          {(resolvedContact.email || resolvedContact.phone) && (
+                            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-stone-500 dark:text-purple-200/75 mt-1" dir="ltr">
+                              {resolvedContact.email && (
+                                <a
+                                  href={'mailto:' + resolvedContact.email}
+                                  className="inline-flex items-center gap-1 hover:text-purple-900 dark:hover:text-amber-300"
+                                  title={resolvedContact.email}
+                                >
+                                  <Mail size={11} />
+                                  <span className="truncate max-w-[160px]">{resolvedContact.email}</span>
+                                </a>
+                              )}
+                              {resolvedContact.phone && (
+                                <a
+                                  href={'tel:' + resolvedContact.phone.replace(/[^\d+]/g, '')}
+                                  className="inline-flex items-center gap-1 font-mono-num hover:text-purple-900 dark:hover:text-amber-300"
+                                >
+                                  <Phone size={11} />
+                                  <span>{resolvedContact.phone}</span>
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-3 px-3">

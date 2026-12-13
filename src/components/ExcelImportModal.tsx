@@ -289,6 +289,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           hebYear: r.hebYear,
           adarPreference: r.adarPreference,
           enableMilestones: r.eventType === 'birthday',
+          email: r.email || '',
+          phone: r.phone || '',
           notes: r.notes,
         };
 

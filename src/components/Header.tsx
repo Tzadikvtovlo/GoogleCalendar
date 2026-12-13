@@ -2,7 +2,7 @@ import React from 'react';
 import { User } from 'firebase/auth';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
-export type AppView = 'events' | 'timeline' | 'templates';
+export type AppView = 'events' | 'timeline' | 'templates' | 'contacts';
 
 interface HeaderProps {
   activeView: AppView;
@@ -80,6 +80,17 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               תבניות ונוסחים
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectView('contacts')}
+              className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                activeView === 'contacts'
+                  ? 'border-purple-900 text-purple-950 dark:border-amber-400 dark:text-amber-300 font-semibold'
+                  : 'border-transparent text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200'
+              }`}
+            >
+              אנשי קשר
             </button>
             <button
               type="button"
