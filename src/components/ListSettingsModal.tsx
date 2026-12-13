@@ -259,6 +259,59 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                 )}
               </div>
             )}
+
+            <div className="pt-2 border-t border-amber-800/15 dark:border-amber-400/15 space-y-2">
+              <label className="flex items-start gap-2.5 text-xs text-stone-800 dark:text-purple-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(reminderSettings.browserDigestEnabled)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setReminderSettings((prev) => ({
+                      ...prev,
+                      browserDigestEnabled: checked,
+                    }));
+                    if (
+                      checked &&
+                      typeof Notification !== 'undefined' &&
+                      Notification.permission === 'default'
+                    ) {
+                      void Notification.requestPermission();
+                    }
+                  }}
+                  className="mt-0.5 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
+                />
+                <span>
+                  <strong className="font-semibold">
+                    התראת דפדפן יומית כשנכנסים לאתר ביום האירוע או יום לפניו
+                  </strong>
+                  <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5">
+                    מציג התראה שקטה בדפדפן (פעם ביום לרשימה) עבור אירועים החלים היום או מחר.
+                  </span>
+                </span>
+              </label>
+              {typeof Notification !== 'undefined' && (
+                <div className="flex items-center justify-between gap-2 pr-6 text-[11px] text-stone-500 dark:text-purple-200/70">
+                  <span>
+                    סטטוס התראות דפדפן:{' '}
+                    {Notification.permission === 'granted'
+                      ? 'מאושר'
+                      : Notification.permission === 'denied'
+                      ? 'חסום בהגדרות הדפדפן'
+                      : 'טרם אושר'}
+                  </span>
+                  {Notification.permission !== 'granted' && (
+                    <button
+                      type="button"
+                      onClick={() => void Notification.requestPermission()}
+                      className="text-purple-900 dark:text-amber-300 font-semibold hover:underline cursor-pointer"
+                    >
+                      בקש הרשאה
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="pt-1 space-y-2.5">

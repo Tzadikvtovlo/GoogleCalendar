@@ -90,11 +90,12 @@ service cloud.firestore {
     function isValidReminderSettings(r) {
       return r is map
         && r.keys().hasAll(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour'])
-        && r.keys().hasOnly(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour'])
+        && r.keys().hasOnly(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour', 'browserDigestEnabled'])
         && r.enabled is bool
         && r.preset is string && r.preset.size() <= 32
         && r.advanceBeforeShabbatChag is bool
-        && r.erevShabbatChagHour is int && r.erevShabbatChagHour >= 8 && r.erevShabbatChagHour <= 16;
+        && r.erevShabbatChagHour is int && r.erevShabbatChagHour >= 8 && r.erevShabbatChagHour <= 16
+        && (!r.keys().hasAny(['browserDigestEnabled']) || r.browserDigestEnabled is bool);
     }
 
     // Entity Validators
@@ -118,7 +119,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'name', 'description', 'yearsAhead', 'defaultAdarPreference',
           'milestones', 'templates', 'googleCalendarId', 'googleCalendarSummary',
-          'lastSyncedIso', 'lastSyncedHash', 'reminderSettings', 'shareEnabled', 'shareId', 'createdAt', 'updatedAt'
+          'lastSyncedIso', 'lastSyncedHash', 'reminderSettings', 'shareEnabled', 'shareId', 'allowSubmissions', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
@@ -134,6 +135,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['reminderSettings']) || isValidReminderSettings(data.reminderSettings))
         && data.shareEnabled is bool
         && isValidOptionalShareId(data.shareId)
+        && (!data.keys().hasAny(['allowSubmissions']) || data.allowSubmissions is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -150,6 +152,7 @@ service cloud.firestore {
           'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay', 'afterSunset',
           'hebDay', 'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
           'startTime', 'endTime', 'recurrenceFrequency', 'monthlyCount',
+          'email', 'phone', 'contactId',
           'notes', 'createdAt', 'updatedAt'
         ])
         && data.listId is string && data.listId.size() <= 128 && data.listId == listId
@@ -173,6 +176,9 @@ service cloud.firestore {
         && (!data.keys().hasAny(['endTime']) || isValidTimeHHMM(data.endTime))
         && (!data.keys().hasAny(['recurrenceFrequency']) || isValidRecurrenceFrequency(data.recurrenceFrequency))
         && (!data.keys().hasAny(['monthlyCount']) || isValidMonthlyCount(data.monthlyCount))
+        && (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 160))
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 40))
+        && (!data.keys().hasAny(['contactId']) || (data.contactId is string && data.contactId.size() <= 128))
         && data.notes is string && data.notes.size() <= 500
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -187,7 +193,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'shareId', 'ownerId', 'listId', 'title', 'description',
           'yearsAhead', 'defaultAdarPreference', 'milestones', 'templates',
-          'active', 'createdAt', 'updatedAt'
+          'active', 'allowSubmissions', 'createdAt', 'updatedAt'
         ])
         && isValidShareId(data.shareId) && data.shareId == shareId
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
@@ -199,6 +205,7 @@ service cloud.firestore {
         && isValidMilestones(data.milestones)
         && isValidTemplates(data.templates)
         && data.active is bool
+        && (!data.keys().hasAny(['allowSubmissions']) || data.allowSubmissions is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -244,6 +251,70 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidContactDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'firstName', 'lastName', 'email', 'phone', 'tags', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'firstName', 'lastName', 'email', 'phone', 'tags', 'notes',
+          'googleResourceName', 'googleEtag', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.firstName is string && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() <= 80
+        && (data.firstName.size() >= 1 || data.lastName.size() >= 1)
+        && data.email is string && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.tags is list && data.tags.size() <= 25
+        && data.notes is string && data.notes.size() <= 500
+        && (!data.keys().hasAny(['googleResourceName']) || (data.googleResourceName is string && data.googleResourceName.size() <= 160))
+        && (!data.keys().hasAny(['googleEtag']) || (data.googleEtag is string && data.googleEtag.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicSubmission(data, shareId) {
+      return data.keys().hasAll([
+          'shareId', 'listId', 'ownerId', 'submitterName', 'firstName', 'lastName',
+          'eventType', 'gender', 'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
+          'afterSunset', 'hebDay', 'hebMonth', 'hebYear', 'adarPreference',
+          'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shareId', 'listId', 'ownerId', 'submitterName', 'firstName', 'lastName',
+          'eventType', 'gender', 'sourceCalendar', 'gregYear', 'gregMonth', 'gregDay',
+          'afterSunset', 'hebDay', 'hebMonth', 'hebYear', 'adarPreference',
+          'startTime', 'endTime', 'email', 'phone',
+          'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidShareId(data.shareId) && data.shareId == shareId
+        && isValidId(data.listId)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.submitterName is string && data.submitterName.size() >= 1 && data.submitterName.size() <= 100
+        && data.firstName is string && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() <= 80
+        && (data.firstName.size() >= 1 || data.lastName.size() >= 1)
+        && data.eventType is string && (data.eventType == 'birthday' || data.eventType == 'anniversary' || data.eventType == 'yahrzeit' || data.eventType == 'unspecified')
+        && data.gender is string && (data.gender == 'male' || data.gender == 'female' || data.gender == 'unspecified')
+        && data.sourceCalendar is string && (data.sourceCalendar == 'gregorian' || data.sourceCalendar == 'hebrew')
+        && data.gregYear is int && (data.gregYear == 0 || (data.gregYear >= 1800 && data.gregYear <= 2200))
+        && data.gregMonth is int && data.gregMonth >= 0 && data.gregMonth <= 12
+        && data.gregDay is int && data.gregDay >= 0 && data.gregDay <= 31
+        && data.afterSunset is bool
+        && data.hebDay is int && data.hebDay >= 1 && data.hebDay <= 30
+        && data.hebMonth is int && data.hebMonth >= 1 && data.hebMonth <= 13
+        && data.hebYear is int && (data.hebYear == 0 || (data.hebYear >= 5000 && data.hebYear <= 6500))
+        && isValidAdarPreference(data.adarPreference)
+        && (!data.keys().hasAny(['startTime']) || isValidTimeHHMM(data.startTime))
+        && (!data.keys().hasAny(['endTime']) || isValidTimeHHMM(data.endTime))
+        && (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 160))
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 40))
+        && data.notes is string && data.notes.size() <= 500
+        && data.status is string && (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 1. Private User Profiles (PII isolated)
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
@@ -264,6 +335,33 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'updatedAt'])
         );
       allow delete: if false;
+
+      // 1b. Private User Contacts Directory (strictly user-scoped PII)
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isSignedIn() && request.auth.uid == userId;
+        allow list: if isValidId(userId) && isSignedIn() && request.auth.uid == userId && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(contactId)
+          && isVerifiedUser()
+          && request.auth.uid == userId
+          && isValidContactDoc(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(contactId)
+          && isVerifiedUser()
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid
+          && isValidContactDoc(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId)
+          && isValidId(contactId)
+          && isVerifiedUser()
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid;
+      }
     }
 
     // 2. Private Event Lists
@@ -293,7 +391,7 @@ service cloud.firestore {
           ])
           ||
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'shareEnabled', 'shareId', 'updatedAt'
+            'shareEnabled', 'shareId', 'allowSubmissions', 'updatedAt'
           ])
         );
       allow delete: if isValidId(listId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
@@ -325,6 +423,7 @@ service cloud.firestore {
               'gregYear', 'gregMonth', 'gregDay', 'afterSunset', 'hebDay',
               'hebMonth', 'hebYear', 'adarPreference', 'enableMilestones',
               'startTime', 'endTime', 'recurrenceFrequency', 'monthlyCount',
+              'email', 'phone', 'contactId',
               'notes', 'updatedAt'
             ])
           );
@@ -358,7 +457,7 @@ service cloud.firestore {
         && (
           incoming().diff(existing()).affectedKeys().hasOnly([
             'title', 'description', 'yearsAhead', 'defaultAdarPreference',
-            'milestones', 'templates', 'active', 'updatedAt'
+            'milestones', 'templates', 'active', 'allowSubmissions', 'updatedAt'
           ])
         );
       allow delete: if isValidShareId(shareId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
@@ -394,6 +493,46 @@ service cloud.firestore {
           );
         allow delete: if isValidShareId(shareId)
           && isValidId(eventId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid;
+      }
+
+      // Public self-submissions queue (anonymous create when enabled, owner-only read/review)
+      match /submissions/{submissionId} {
+        allow get: if isValidShareId(shareId)
+          && isValidId(submissionId)
+          && isSignedIn()
+          && resource != null
+          && existing().ownerId == request.auth.uid;
+        allow list: if isValidShareId(shareId)
+          && isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid;
+        allow create: if isValidShareId(shareId)
+          && isValidId(submissionId)
+          && isValidPublicSubmission(incoming(), shareId)
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.active == true
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.allowSubmissions == true
+          && incoming().ownerId == get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId
+          && incoming().listId == get(/databases/$(database)/documents/sharedLists/$(shareId)).data.listId;
+        allow update: if isValidShareId(shareId)
+          && isValidId(submissionId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && isValidPublicSubmission(incoming(), shareId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().shareId == existing().shareId
+          && incoming().listId == existing().listId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidShareId(shareId)
+          && isValidId(submissionId)
           && isVerifiedUser()
           && existing().ownerId == request.auth.uid
           && get(/databases/$(database)/documents/sharedLists/$(shareId)).data.ownerId == request.auth.uid;

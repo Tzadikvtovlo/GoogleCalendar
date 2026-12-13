@@ -296,9 +296,36 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
           'בן_בת': 'בן/בת',
           'שלו_שלה': 'שלו/ה',
         };
+  const contactSampleVars: Record<string, string> =
+    activeKey === 'yahrzeit' || activeKey === 'yahrzeit11Months'
+      ? {
+          'כתובת מייל': '',
+          'כתובת_מייל': '',
+          'מייל': '',
+          'אימייל': '',
+          email: '',
+          'טלפון': '',
+          'נייד': '',
+          'מספר טלפון': '',
+          'מספר_טלפון': '',
+          phone: '',
+        }
+      : {
+          'כתובת מייל': 'yossi@example.com',
+          'כתובת_מייל': 'yossi@example.com',
+          'מייל': 'yossi@example.com',
+          'אימייל': 'yossi@example.com',
+          email: 'yossi@example.com',
+          'טלפון': '050-1234567',
+          'נייד': '050-1234567',
+          'מספר טלפון': '050-1234567',
+          'מספר_טלפון': '050-1234567',
+          phone: '050-1234567',
+        };
   const mergedSampleVars = {
     ...currentSection.sampleVars,
     ...genderSampleVars,
+    ...contactSampleVars,
   };
   const renderedPreviewTitle = renderTemplateText(
     currentPair.title,
@@ -462,6 +489,9 @@ export const TemplatesStudio: React.FC<TemplatesStudioProps> = ({
             <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
               לחצו להוספת משתנה ל{focusedField === 'title' ? 'כותרת' : 'תיאור'}:
             </div>
+            <p className="text-[11px] text-stone-500 dark:text-purple-200/70">
+              משתני <code className="font-mono-num" dir="ltr">{'{{כתובת מייל}}'}</code> ו־<code className="font-mono-num" dir="ltr">{'{{טלפון}}'}</code> משולבים מקומית על ידי האתר מתוך פרטי האירוע או איש הקשר המקושר — כך שביומן גוגל או בברכה מופיע הערך האמיתי עצמו.
+            </p>
             <div className="flex flex-wrap gap-2">
               {TEMPLATE_TOKENS.map((t) => (
                 <button

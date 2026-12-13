@@ -1,14 +1,17 @@
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   AdarPreference,
+  ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EventListDoc,
+  EventSubmissionDoc,
   EventTemplates,
   EventType,
   HebrewEventDoc,
   MilestoneSettings,
   ReminderSettings,
+  SubmissionStatus,
   UserProfileDoc,
 } from '../types/calendar';
 import { OperationType, auth, handleFirestoreError } from './firebase';
@@ -331,6 +334,8 @@ function buildDeleteWrite(docPath: string): FirestoreWriteOp {
 
 const listSubscribersByUid = new Map<string, Set<(lists: EventListDoc[]) => void>>();
 const eventSubscribersByKey = new Map<string, Set<(events: HebrewEventDoc[]) => void>>();
+const contactSubscribersByUid = new Map<string, Set<(contacts: ContactDoc[]) => void>>();
+const submissionSubscribersByKey = new Map<string, Set<(subs: EventSubmissionDoc[]) => void>>();
 
 async function refreshUserLists(uid: string): Promise<void> {
   const subs = listSubscribersByUid.get(uid);
@@ -377,6 +382,7 @@ function sanitizeReminderSettings(r?: ReminderSettings): ReminderSettings {
     preset: src.preset || 'evening_before_20',
     advanceBeforeShabbatChag: src.advanceBeforeShabbatChag !== false,
     erevShabbatChagHour: Math.max(8, Math.min(16, Math.floor(Number(src.erevShabbatChagHour) || 13))),
+    browserDigestEnabled: Boolean(src.browserDigestEnabled),
   };
 }
 
@@ -715,8 +721,17 @@ function sanitizeEventFields(input: EventPayloadInput) {
     endTime,
     recurrenceFrequency,
     ...(recurrenceFrequency === 'monthly' ? { monthlyCount } : {}),
+    email: (input.email || '').trim().slice(0, 160),
+    phone: (input.phone || '').trim().slice(0, 40),
+    contactId: (input.contactId || '').trim().slice(0, 128),
     notes: (input.notes || '').trim().slice(0, 500),
   };
+}
+
+function sanitizeSharedEventFields(input: EventPayloadInput) {
+  const full = sanitizeEventFields(input);
+  const { email: _e, phone: _p, contactId: _c, ...publicOnly } = full;
+  return publicOnly;
 }
 
 export async function addHebrewEvent(
@@ -871,11 +886,14 @@ export async function bulkImportEvents(
 export async function syncSharedListSnapshot(
   list: EventListDoc,
   events: HebrewEventDoc[],
-  enableShare: boolean
+  enableShare: boolean,
+  allowSubmissions?: boolean
 ): Promise<string> {
   const shareId = list.shareId || generateShareToken();
   const listPath = `lists/${list.id}`;
   const sharedPath = `sharedLists/${shareId}`;
+  const effectiveAllowSubmissions =
+    allowSubmissions !== undefined ? Boolean(allowSubmissions) : Boolean(list.allowSubmissions);
 
   try {
     // 1. Update private list share flag
@@ -884,6 +902,7 @@ export async function syncSharedListSnapshot(
         buildUpdateWrite(listPath, {
           shareEnabled: enableShare,
           shareId,
+          allowSubmissions: effectiveAllowSubmissions,
         }),
       ],
       true
@@ -905,6 +924,7 @@ export async function syncSharedListSnapshot(
             milestones: list.milestones,
             templates: sanitizeTemplates(list.templates),
             active: enableShare,
+            allowSubmissions: effectiveAllowSubmissions,
           }),
         ],
         true
@@ -920,6 +940,7 @@ export async function syncSharedListSnapshot(
             milestones: list.milestones,
             templates: sanitizeTemplates(list.templates),
             active: enableShare,
+            allowSubmissions: effectiveAllowSubmissions,
           }),
         ],
         true
@@ -947,7 +968,7 @@ export async function syncSharedListSnapshot(
         }
       }
       for (const ev of events) {
-        const sanitized = sanitizeEventFields(ev);
+        const sanitized = sanitizeSharedEventFields(ev);
         if (existingIds.has(ev.id)) {
           writes.push(
             buildUpdateWrite(`${sharedPath}/events/${ev.id}`, {
@@ -1019,6 +1040,7 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
       lastSyncedIso: '',
       shareEnabled: true,
       shareId,
+      allowSubmissions: Boolean(data.allowSubmissions),
     };
 
     const events: HebrewEventDoc[] = evDocs.map((ed) => ({
@@ -1049,5 +1071,310 @@ export async function fetchSharedListPublic(shareId: string): Promise<{
     return { list, events };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+// ---------- Private User Contacts Directory ----------
+
+async function refreshUserContacts(uid: string): Promise<void> {
+  const subs = contactSubscribersByUid.get(uid);
+  if (!subs || subs.size === 0) return;
+  try {
+    const items = await restRunQuery<Omit<ContactDoc, 'id'>>(
+      `users/${uid}`,
+      'contacts',
+      [{ field: 'ownerId', value: uid }],
+      true
+    );
+    items.sort((a, b) =>
+      `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'he')
+    );
+    for (const cb of subs) {
+      cb(items);
+    }
+  } catch (error) {
+    console.error('Failed refreshing user contacts:', error);
+  }
+}
+
+export function subscribeUserContacts(
+  uid: string,
+  onChange: (contacts: ContactDoc[]) => void
+): () => void {
+  let setRef = contactSubscribersByUid.get(uid);
+  if (!setRef) {
+    setRef = new Set();
+    contactSubscribersByUid.set(uid, setRef);
+  }
+  setRef.add(onChange);
+  void refreshUserContacts(uid);
+  return () => {
+    const cur = contactSubscribersByUid.get(uid);
+    if (cur) {
+      cur.delete(onChange);
+      if (cur.size === 0) contactSubscribersByUid.delete(uid);
+    }
+  };
+}
+
+export type ContactPayloadInput = Omit<
+  ContactDoc,
+  'id' | 'ownerId' | 'createdAt' | 'updatedAt'
+>;
+
+function sanitizeContactFields(input: ContactPayloadInput) {
+  const cleanFirst = (input.firstName || '').trim().slice(0, 80);
+  const cleanLast = (input.lastName || '').trim().slice(0, 80);
+  const cleanTags = Array.from(
+    new Set((input.tags || []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean))
+  ).slice(0, 25);
+  return {
+    firstName: cleanFirst || (cleanLast ? '' : 'ללא שם'),
+    lastName: cleanLast,
+    email: (input.email || '').trim().slice(0, 160),
+    phone: (input.phone || '').trim().slice(0, 40),
+    tags: cleanTags,
+    notes: (input.notes || '').trim().slice(0, 500),
+    ...(input.googleResourceName
+      ? { googleResourceName: input.googleResourceName.trim().slice(0, 160) }
+      : {}),
+    ...(input.googleEtag
+      ? { googleEtag: input.googleEtag.trim().slice(0, 160) }
+      : {}),
+  };
+}
+
+export async function addUserContact(
+  uid: string,
+  input: ContactPayloadInput
+): Promise<string> {
+  const contactId = generateId('ct');
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await restCommit(
+      [
+        buildCreateWrite(path, {
+          ownerId: uid,
+          ...sanitizeContactFields(input),
+        }),
+      ],
+      true
+    );
+    await refreshUserContacts(uid);
+    return contactId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateUserContact(
+  uid: string,
+  contactId: string,
+  input: ContactPayloadInput
+): Promise<void> {
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await restCommit(
+      [
+        buildUpdateWrite(path, {
+          ...sanitizeContactFields(input),
+        }),
+      ],
+      true
+    );
+    await refreshUserContacts(uid);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteUserContact(uid: string, contactId: string): Promise<void> {
+  const path = `users/${uid}/contacts/${contactId}`;
+  try {
+    await restCommit([buildDeleteWrite(path)], true);
+    await refreshUserContacts(uid);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function bulkUpsertUserContacts(
+  uid: string,
+  toCreate: ContactPayloadInput[],
+  toUpdate: Array<{ id: string; data: ContactPayloadInput }> = []
+): Promise<{ added: number; updated: number }> {
+  const path = `users/${uid}/contacts`;
+  try {
+    const writes: FirestoreWriteOp[] = [];
+    for (const item of toCreate) {
+      const contactId = generateId('ct');
+      writes.push(
+        buildCreateWrite(`users/${uid}/contacts/${contactId}`, {
+          ownerId: uid,
+          ...sanitizeContactFields(item),
+        })
+      );
+    }
+    for (const item of toUpdate) {
+      writes.push(
+        buildUpdateWrite(`users/${uid}/contacts/${item.id}`, {
+          ...sanitizeContactFields(item.data),
+        })
+      );
+    }
+    await restCommit(writes, true);
+    await refreshUserContacts(uid);
+    return { added: toCreate.length, updated: toUpdate.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---------- Public Submissions Queue ----------
+
+export interface PublicSubmissionInput {
+  submitterName: string;
+  firstName: string;
+  lastName: string;
+  eventType: HebrewEventDoc['eventType'];
+  gender: HebrewEventDoc['gender'];
+  sourceCalendar: HebrewEventDoc['sourceCalendar'];
+  gregYear: number;
+  gregMonth: number;
+  gregDay: number;
+  afterSunset: boolean;
+  hebDay: number;
+  hebMonth: number;
+  hebYear: number;
+  adarPreference: AdarPreference;
+  startTime?: string;
+  endTime?: string;
+  email?: string;
+  phone?: string;
+  notes: string;
+}
+
+export async function submitPublicEvent(
+  shareId: string,
+  input: PublicSubmissionInput
+): Promise<string> {
+  const sharedPath = `sharedLists/${shareId}`;
+  const sharedDoc = await restGetDoc<Record<string, unknown>>(sharedPath, false);
+  if (!sharedDoc || !sharedDoc.active || !sharedDoc.allowSubmissions) {
+    throw new Error('שליחת תאריכים אינה זמינה עבור קישור זה.');
+  }
+  const ownerId = String(sharedDoc.ownerId || '');
+  const listId = String(sharedDoc.listId || '');
+  if (!ownerId || !listId) {
+    throw new Error('הרשימה המשותפת אינה תקינה לשליחת הצעות.');
+  }
+
+  const subId = generateId('sub');
+  const subPath = `sharedLists/${shareId}/submissions/${subId}`;
+  const cleanStartTime = sanitizeTimeField(input.startTime);
+  const cleanEndTime = cleanStartTime ? sanitizeTimeField(input.endTime) : '';
+  const cleanFirst = (input.firstName || '').trim().slice(0, 80);
+  const cleanLast = (input.lastName || '').trim().slice(0, 80);
+
+  await restCommit(
+    [
+      buildCreateWrite(subPath, {
+        shareId,
+        listId,
+        ownerId,
+        submitterName: (input.submitterName || cleanFirst || 'אורח').trim().slice(0, 100),
+        firstName: cleanFirst || (cleanLast ? '' : 'ללא שם'),
+        lastName: cleanLast,
+        eventType: input.eventType,
+        gender: input.gender || 'unspecified',
+        sourceCalendar: input.sourceCalendar,
+        gregYear: Math.floor(input.gregYear || 0),
+        gregMonth: Math.floor(input.gregMonth || 0),
+        gregDay: Math.floor(input.gregDay || 0),
+        afterSunset: Boolean(input.afterSunset),
+        hebDay: Math.max(1, Math.min(30, Math.floor(input.hebDay))),
+        hebMonth: Math.max(1, Math.min(13, Math.floor(input.hebMonth))),
+        hebYear: Math.floor(input.hebYear || 0),
+        adarPreference: input.adarPreference || 'adar_b',
+        startTime: cleanStartTime,
+        endTime: cleanEndTime,
+        email: (input.email || '').trim().slice(0, 160),
+        phone: (input.phone || '').trim().slice(0, 40),
+        notes: (input.notes || '').trim().slice(0, 500),
+        status: 'pending',
+      }),
+    ],
+    false
+  );
+  return subId;
+}
+
+export async function refreshShareSubmissions(shareId: string, uid: string): Promise<void> {
+  const key = `${uid}::${shareId}`;
+  const subs = submissionSubscribersByKey.get(key);
+  if (!subs || subs.size === 0) return;
+  try {
+    const items = await restRunQuery<Omit<EventSubmissionDoc, 'id'>>(
+      `sharedLists/${shareId}`,
+      'submissions',
+      [{ field: 'ownerId', value: uid }],
+      true
+    );
+    for (const cb of subs) {
+      cb(items);
+    }
+  } catch (error) {
+    console.error('Failed refreshing share submissions:', error);
+  }
+}
+
+export function subscribeShareSubmissions(
+  shareId: string,
+  uid: string,
+  onChange: (subs: EventSubmissionDoc[]) => void
+): () => void {
+  const key = `${uid}::${shareId}`;
+  let setRef = submissionSubscribersByKey.get(key);
+  if (!setRef) {
+    setRef = new Set();
+    submissionSubscribersByKey.set(key, setRef);
+  }
+  setRef.add(onChange);
+  void refreshShareSubmissions(shareId, uid);
+  return () => {
+    const cur = submissionSubscribersByKey.get(key);
+    if (cur) {
+      cur.delete(onChange);
+      if (cur.size === 0) submissionSubscribersByKey.delete(key);
+    }
+  };
+}
+
+export async function updateSubmissionStatus(
+  shareId: string,
+  submissionId: string,
+  status: SubmissionStatus,
+  uid: string
+): Promise<void> {
+  const path = `sharedLists/${shareId}/submissions/${submissionId}`;
+  try {
+    await restCommit([buildUpdateWrite(path, { status })], true);
+    await refreshShareSubmissions(shareId, uid);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteShareSubmission(
+  shareId: string,
+  submissionId: string,
+  uid: string
+): Promise<void> {
+  const path = `sharedLists/${shareId}/submissions/${submissionId}`;
+  try {
+    await restCommit([buildDeleteWrite(path)], true);
+    await refreshShareSubmissions(shareId, uid);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

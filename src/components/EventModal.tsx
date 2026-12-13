@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Clock, Moon, Repeat, Sparkles, Sun, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Mail, Moon, Phone, Repeat, Sparkles, Sun, Users, X } from 'lucide-react';
 import { isLeapYear, months } from '@hebcal/hdate';
 import {
   ADAR_PREFERENCE_LABELS,
   AdarPreference,
+  ContactDoc,
   EVENT_TYPE_LABELS,
   EventListDoc,
   EventType,
@@ -35,6 +36,16 @@ interface EventModalProps {
   open: boolean;
   list: EventListDoc;
   editingEvent: HebrewEventDoc | null;
+  contacts?: ContactDoc[];
+  prefillContact?: ContactDoc | null;
+  onSaveContact?: (input: {
+    firstName: string;
+    lastName: string;
+    email?: string;
+    phone?: string;
+    notes?: string;
+    tags?: string[];
+  }) => Promise<string | void>;
   onClose: () => void;
   onSave: (
     data: Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>
@@ -45,6 +56,9 @@ export const EventModal: React.FC<EventModalProps> = ({
   open,
   list,
   editingEvent,
+  contacts = [],
+  prefillContact = null,
+  onSaveContact,
   onClose,
   onSave,
 }) => {
@@ -72,6 +86,10 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [endTime, setEndTime] = useState<string>('10:00');
   const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>('yearly');
   const [monthlyCount, setMonthlyCount] = useState<number>(12);
+  const [email, setEmail] = useState<string>('');
+  const [phone, setPhone] = useState<string>('');
+  const [contactId, setContactId] = useState<string>('');
+  const [saveToContacts, setSaveToContacts] = useState<boolean>(false);
   const [notes, setNotes] = useState<string>('');
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customDescription, setCustomDescription] = useState<string>('');
@@ -116,6 +134,10 @@ export const EventModal: React.FC<EventModalProps> = ({
           ? editingEvent.monthlyCount
           : 12
       );
+      setEmail(editingEvent.email || '');
+      setPhone(editingEvent.phone || '');
+      setContactId(editingEvent.contactId || '');
+      setSaveToContacts(false);
       setNotes(decoded.cleanNotes);
       setCustomTitle(decoded.customTitle);
       setCustomDescription(decoded.customDescription);
@@ -123,8 +145,12 @@ export const EventModal: React.FC<EventModalProps> = ({
       setShowCustomWording(Boolean(decoded.customTitle || decoded.customDescription));
     } else {
       const today = new Date();
-      setFirstName('');
-      setLastName('');
+      setFirstName(prefillContact?.firstName || '');
+      setLastName(prefillContact?.lastName || '');
+      setEmail(prefillContact?.email || '');
+      setPhone(prefillContact?.phone || '');
+      setContactId(prefillContact?.id || '');
+      setSaveToContacts(false);
       setEventType('birthday');
       setGender('unspecified');
       setSourceCalendar('gregorian');
@@ -148,7 +174,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       setSourceGoogleEventIds([]);
       setShowCustomWording(false);
     }
-  }, [open, editingEvent, list.defaultAdarPreference]);
+  }, [open, editingEvent, prefillContact, list.defaultAdarPreference]);
 
   const parsedGregYear = useMemo(() => {
     const n = Number(gregYear.trim());
@@ -253,15 +279,24 @@ export const EventModal: React.FC<EventModalProps> = ({
       endTime: cleanEnd,
       recurrenceFrequency,
       monthlyCount: recurrenceFrequency === 'monthly' ? monthlyCount : undefined,
+      email: email.trim(),
+      phone: phone.trim(),
+      contactId: contactId || '',
       notes: encodedNotes,
     };
-    const occs = computeOccurrencesForEvent(mockEvent, {
-      ...list,
-      yearsAhead: 2,
-    });
+    const occs = computeOccurrencesForEvent(
+      mockEvent,
+      {
+        ...list,
+        yearsAhead: 2,
+      },
+      undefined,
+      contacts
+    );
     return occs.find((o) => o.daysFromToday >= 0) || occs[0] || null;
   }, [
     list,
+    contacts,
     firstName,
     lastName,
     eventType,
@@ -279,6 +314,9 @@ export const EventModal: React.FC<EventModalProps> = ({
     endTime,
     recurrenceFrequency,
     monthlyCount,
+    email,
+    phone,
+    contactId,
     encodedNotes,
   ]);
 
@@ -323,6 +361,23 @@ export const EventModal: React.FC<EventModalProps> = ({
     setIsSaving(true);
     setError('');
     try {
+      let resolvedContactId = contactId || '';
+      if (
+        saveToContacts &&
+        onSaveContact &&
+        !resolvedContactId &&
+        (email.trim() || phone.trim() || firstName.trim() || lastName.trim())
+      ) {
+        const createdId = await onSaveContact({
+          firstName: firstName.trim().slice(0, 80),
+          lastName: lastName.trim().slice(0, 80),
+          email: email.trim().slice(0, 160),
+          phone: phone.trim().slice(0, 40),
+        });
+        if (typeof createdId === 'string' && createdId) {
+          resolvedContactId = createdId;
+        }
+      }
       await onSave({
         firstName: firstName.trim().slice(0, 80),
         lastName: lastName.trim().slice(0, 80),
@@ -344,6 +399,9 @@ export const EventModal: React.FC<EventModalProps> = ({
         endTime: cleanEnd,
         recurrenceFrequency,
         monthlyCount: recurrenceFrequency === 'monthly' ? safeMonthlyCount : undefined,
+        email: email.trim().slice(0, 160),
+        phone: phone.trim().slice(0, 40),
+        contactId: resolvedContactId,
         notes: encodedNotes,
       });
       onClose();
@@ -378,6 +436,46 @@ export const EventModal: React.FC<EventModalProps> = ({
           {error && (
             <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
               {error}
+            </div>
+          )}
+
+          {/* Optional Linked Contact */}
+          {contacts.length > 0 && (
+            <div className="p-3 rounded-xl surface-inset space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-purple-950 dark:text-amber-100">
+                <Users size={13} className="text-purple-900 dark:text-amber-300" />
+                <span>קישור לאיש קשר (אופציונלי — ממלא שם, אימייל וטלפון לתבניות {'{{כתובת מייל}}'})</span>
+              </label>
+              <select
+                value={contactId}
+                onChange={(e) => {
+                  const chosenId = e.target.value;
+                  setContactId(chosenId);
+                  if (chosenId) {
+                    const c = contacts.find((item) => item.id === chosenId);
+                    if (c) {
+                      if (!firstName.trim() && !lastName.trim()) {
+                        setFirstName(c.firstName);
+                        setLastName(c.lastName);
+                      }
+                      if (!email.trim() && c.email) setEmail(c.email);
+                      if (!phone.trim() && c.phone) setPhone(c.phone);
+                    }
+                  }
+                }}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
+              >
+                <option value="">— ללא קישור לאיש קשר —</option>
+                {contacts.map((c) => {
+                  const label = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.email || c.phone;
+                  const meta = [c.email, c.phone].filter(Boolean).join(' · ');
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {label + (meta ? ' (' + meta + ')' : '')}
+                    </option>
+                  );
+                })}
+              </select>
             </div>
           )}
 
@@ -821,6 +919,63 @@ export const EventModal: React.FC<EventModalProps> = ({
             </div>
           )}
 
+          <div className="p-3.5 rounded-xl surface-inset space-y-3">
+            <div className="text-xs font-medium text-purple-950 dark:text-amber-100">
+              פרטי קשר לברכה ולתבניות (אופציונלי — זמין כ־{'{{כתובת מייל}}'} ו־{'{{טלפון}}'})
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="flex items-center gap-1 text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                  <Mail size={12} />
+                  <span>אימייל לברכות</span>
+                </label>
+                <input
+                  type="email"
+                  dir="ltr"
+                  maxLength={160}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={
+                    contactId
+                      ? contacts.find((c) => c.id === contactId)?.email || 'name@example.com'
+                      : 'name@example.com'
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
+                />
+              </div>
+              <div>
+                <label className="flex items-center gap-1 text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                  <Phone size={12} />
+                  <span>טלפון / נייד</span>
+                </label>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  maxLength={40}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder={
+                    contactId
+                      ? contacts.find((c) => c.id === contactId)?.phone || '050-0000000'
+                      : '050-0000000'
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50 font-mono-num"
+                />
+              </div>
+            </div>
+            {!contactId && onSaveContact && (
+              <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-purple-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveToContacts}
+                  onChange={(e) => setSaveToContacts(e.target.checked)}
+                  className="rounded border-amber-800/40 dark:border-amber-400/40"
+                />
+                <span>שמור פרטים אלו גם בספר אנשי הקשר שלי</span>
+              </label>
+            )}
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
               הערות (אופציונלי — זמין גם בתבנית דרך {'{{הערות}}'})
@@ -900,7 +1055,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   <span className="text-[11px] text-stone-600 dark:text-purple-200/75 ml-1">
                     הוסף תגית ל{activeCustomField === 'title' ? 'כותרת' : 'תיאור'}:
                   </span>
-                  {TEMPLATE_TOKENS.slice(0, 7).map((t) => (
+                  {TEMPLATE_TOKENS.map((t) => (
                     <button
                       key={t.token}
                       type="button"

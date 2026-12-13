@@ -47,6 +47,8 @@ export const EXCEL_MAPPING_OPTIONS: ColumnMappingOption[] = [
   { value: 'lastName', label: 'שם משפחה', group: 'שמות ופרטים' },
   { value: 'eventType', label: 'סוג אירוע (יום הולדת / נישואין / פטירה / לא מוגדר)', group: 'שמות ופרטים' },
   { value: 'gender', label: 'מגדר (זכר / נקבה — לבר/בת מצווה)', group: 'שמות ופרטים' },
+  { value: 'email', label: 'אימייל / כתובת מייל', group: 'שמות ופרטים' },
+  { value: 'phone', label: 'טלפון / נייד', group: 'שמות ופרטים' },
   { value: 'notes', label: 'הערות', group: 'שמות ופרטים' },
   { value: 'gregFullDate', label: 'תאריך לועזי מלא (לדוגמה 15/05/1995)', group: 'תאריך לועזי' },
   { value: 'gregPartialDate', label: 'תאריך לועזי חלקי (יום וחודש בלבד, 15/05)', group: 'תאריך לועזי' },
@@ -640,6 +642,10 @@ export function autoDetectColumnMappings(headers: string[]): Record<string, Exce
       mappings[h] = 'gregMonth';
     } else if (clean === 'יום' || clean === 'day') {
       mappings[h] = 'gregDay';
+    } else if (clean.includes('מייל') || clean.includes('email') || clean.includes('e-mail') || clean.includes('דוא')) {
+      mappings[h] = 'email';
+    } else if (clean.includes('טלפון') || clean.includes('נייד') || clean.includes('phone') || clean.includes('mobile') || clean.includes('פלאפון')) {
+      mappings[h] = 'phone';
     } else if (clean.includes('הערות') || clean.includes('הערה') || clean.includes('notes')) {
       mappings[h] = 'notes';
     } else {
@@ -670,6 +676,8 @@ export interface PreviewImportedRow {
   hebMonth: number;
   hebYear: number;
   adarPreference: AdarPreference;
+  email?: string;
+  phone?: string;
   notes: string;
   hebrewPreview: string;
   isDuplicateExisting?: boolean;
@@ -781,6 +789,8 @@ export function buildImportPreview(
     let fullName = '';
     let eventType: EventType = defaults.eventType;
     let gender: Gender = 'unspecified';
+    let email = '';
+    let phone = '';
     let notes = '';
     let afterSunset = defaults.afterSunset;
     let adarPreference = defaults.adarPreference;
@@ -815,6 +825,12 @@ export function buildImportPreview(
           break;
         case 'gender':
           gender = parseGenderVal(val);
+          break;
+        case 'email':
+          email = String(val).trim().slice(0, 160);
+          break;
+        case 'phone':
+          phone = String(val).trim().slice(0, 40);
           break;
         case 'notes':
           notes = String(val).trim();
@@ -982,6 +998,8 @@ export function buildImportPreview(
       hebMonth,
       hebYear,
       adarPreference,
+      email,
+      phone,
       notes: notes.slice(0, 500),
       hebrewPreview: formatHebrewDate(hebDay, hebMonth, hebYear),
       isDuplicateExisting,

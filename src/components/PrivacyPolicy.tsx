@@ -72,7 +72,11 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
           <code className="text-xs px-1.5 py-0.5 rounded bg-[#efe7d6] dark:bg-[#24133e]" dir="ltr">
             calendar.calendarlist.readonly, calendar.calendars, calendar.events
           </code>
-          ) אינן מבוקשות בעת ההתחברות הרגילה לאתר, אלא אך ורק כאשר המשתמש בוחר ללחוץ על ייבוא או סנכרון ליומן ומאשר זאת במפורש.
+          ) וכן הרשאות הגישה האופציונליות לאנשי הקשר של Google (
+          <code className="text-xs px-1.5 py-0.5 rounded bg-[#efe7d6] dark:bg-[#24133e]" dir="ltr">
+            contacts.readonly, contacts
+          </code>
+          ) אינן מבוקשות בעת ההתחברות הרגילה לאתר, אלא אך ורק כאשר המשתמש בוחר באופן יזום ללחוץ על ייבוא או סנכרון ליומן או על ייבוא/ייצוא אנשי קשר ומאשר זאת במפורש.
         </p>
         <p className="text-sm">
           אסימון הגישה ליומן נשמר בזיכרון הדפדפן הזמני של ההפעלה הנוכחית בלבד, אינו נשמר בעוגיות או בשרתים חיצוניים, ונמחק מיד בהתנתקות או בסגירת הלשונית. המערכת אינה מוכרת, משכירה או משתפת מידע מיומן Google עם צדדים שלישיים, אינה משתמשת בו לפרסום, ואינה משתמשת בו לאימון מודלי AI/ML, בהתאם מלא ל־Google API Services User Data Policy (כולל דרישות Limited Use).
@@ -104,7 +108,7 @@ const PrivacyPolicyContent: React.FC<PrivacyPolicyContentProps> = ({
           English Summary — Privacy Policy &amp; Google API Limited Use Disclosure
         </div>
         <p>
-          <strong>Data Access &amp; Use:</strong> Luach Ivri uses Google Sign-In (openid, email, profile) solely to authenticate users and isolate private Hebrew event lists. Google Calendar scopes (calendar.calendarlist.readonly, calendar.calendars, calendar.events) are requested separately upon explicit user action to display, create, import, or sync events in a user-selected calendar. No aggregated or anonymized Google user data is collected.
+          <strong>Data Access &amp; Use:</strong> Luach Ivri uses Google Sign-In (openid, email, profile) solely to authenticate users and isolate private Hebrew event lists. Google Calendar scopes (calendar.calendarlist.readonly, calendar.calendars, calendar.events) and optional Google Contacts scopes (contacts.readonly, contacts) are requested separately and incrementally only upon explicit user action to import/sync calendar events or import/export contacts requested by the user. No aggregated or anonymized Google user data is collected.
         </p>
         <p>
           <strong>Data Transfer, Protection &amp; Retention:</strong> All traffic uses HTTPS/TLS. OAuth access tokens exist only in transient browser memory and are cleared upon sign-out or closing the tab; saved lists remain in Cloud Firestore under per-user security rules until deleted by the user. We do not sell, transfer, or use Google user data for advertising or AI/ML model training.

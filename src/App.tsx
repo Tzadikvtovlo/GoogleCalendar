@@ -3,9 +3,11 @@ import { User } from 'firebase/auth';
 import { months } from '@hebcal/hdate';
 import {
   AdarPreference,
+  ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
   DEFAULT_TEMPLATES,
   EventListDoc,
+  EventSubmissionDoc,
   EventTemplates,
   EventType,
   HebrewEventDoc,
@@ -18,21 +20,29 @@ import {
   signInWithGoogle,
 } from './lib/firebase';
 import {
+  ContactPayloadInput,
   addHebrewEvent,
+  addUserContact,
   bulkImportEvents,
   bulkTransferEvents,
   bulkUpdateEventsType,
+  bulkUpsertUserContacts,
   createEventList,
   deleteEventList,
   deleteHebrewEvent,
+  deleteUserContact,
   ensureUserProfile,
   fetchSharedListPublic,
   subscribeListEvents,
+  subscribeShareSubmissions,
+  subscribeUserContacts,
   subscribeUserLists,
   syncSharedListSnapshot,
   updateHebrewEvent,
   updateListCalendarSync,
   updateListSettings,
+  updateSubmissionStatus,
+  updateUserContact,
   updateUserTheme,
 } from './lib/firestoreService';
 import {
@@ -60,9 +70,13 @@ import { GoogleSyncModal } from './components/GoogleSyncModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { LandingScreen } from './components/LandingScreen';
 import { PrivacyPolicyModal, PrivacyPolicyPage } from './components/PrivacyPolicy';
+import { ContactsDirectory } from './components/ContactsDirectory';
+import { SubmissionModal } from './components/SubmissionModal';
+import { SubmissionsInboxModal } from './components/SubmissionsInboxModal';
 
 const OFFLINE_LISTS_KEY = 'luach_ivri_offline_lists_v1';
 const OFFLINE_EVENTS_KEY = 'luach_ivri_offline_events_v1';
+const OFFLINE_CONTACTS_KEY = 'luach_ivri_offline_contacts_v1';
 
 const DEMO_LIST: EventListDoc = {
   id: 'offline_list_default',
@@ -191,6 +205,19 @@ function loadOfflineLists(): EventListDoc[] {
   return [DEMO_LIST];
 }
 
+function loadOfflineContacts(): ContactDoc[] {
+  try {
+    const raw = localStorage.getItem(OFFLINE_CONTACTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ContactDoc[];
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
 function loadOfflineEvents(): HebrewEventDoc[] {
   try {
     const raw = localStorage.getItem(OFFLINE_EVENTS_KEY);
@@ -287,6 +314,8 @@ function MainApp() {
   const [lists, setLists] = useState<EventListDoc[]>([]);
   const [activeListId, setActiveListId] = useState<string>('');
   const [events, setEvents] = useState<HebrewEventDoc[]>([]);
+  const [contacts, setContacts] = useState<ContactDoc[]>([]);
+  const [submissions, setSubmissions] = useState<EventSubmissionDoc[]>([]);
   const [isLoadingLists, setIsLoadingLists] = useState(false);
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
   const isBootstrappingDefaultListRef = useRef(false);
@@ -294,6 +323,7 @@ function MainApp() {
   // Local Demo Workspace state
   const [offlineLists, setOfflineLists] = useState<EventListDoc[]>(loadOfflineLists);
   const [offlineEvents, setOfflineEvents] = useState<HebrewEventDoc[]>(loadOfflineEvents);
+  const [offlineContacts, setOfflineContacts] = useState<ContactDoc[]>(loadOfflineContacts);
 
   useEffect(() => {
     try {
@@ -311,10 +341,21 @@ function MainApp() {
     }
   }, [offlineEvents]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(OFFLINE_CONTACTS_KEY, JSON.stringify(offlineContacts));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [offlineContacts]);
+
   // UI Navigation & Modals
   const [activeView, setActiveView] = useState<AppView>('events');
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<HebrewEventDoc | null>(null);
+  const [prefillContactForEvent, setPrefillContactForEvent] = useState<ContactDoc | null>(null);
+  const [isSubmissionModalOpen, setIsSubmissionModalOpen] = useState(false);
+  const [isSubmissionsInboxOpen, setIsSubmissionsInboxOpen] = useState(false);
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
   const [calendarImportState, setCalendarImportState] = useState<{
     open: boolean;
@@ -369,6 +410,8 @@ function MainApp() {
       } else {
         setLists([]);
         setEvents([]);
+        setContacts([]);
+        setSubmissions([]);
         setActiveListId('');
       }
     });
@@ -417,6 +460,18 @@ function MainApp() {
     return unsub;
   }, [user, activeListId]);
 
+  // Subscribe to user's Firestore contacts
+  useEffect(() => {
+    if (!user) {
+      setContacts([]);
+      return;
+    }
+    const unsub = subscribeUserContacts(user.uid, (items) => {
+      setContacts(items);
+    });
+    return unsub;
+  }, [user]);
+
   const effectiveLists = user ? lists : demoMode ? offlineLists : [];
   const effectiveActiveList =
     effectiveLists.find((l) => l.id === activeListId) || effectiveLists[0] || null;
@@ -425,18 +480,82 @@ function MainApp() {
     : demoMode && effectiveActiveList
     ? offlineEvents.filter((e) => e.listId === effectiveActiveList.id)
     : [];
+  const effectiveContacts = user ? contacts : demoMode ? offlineContacts : [];
+
+  // Subscribe to public submissions when share link is enabled
+  useEffect(() => {
+    if (!user || !effectiveActiveList?.shareId || !effectiveActiveList?.shareEnabled) {
+      setSubmissions([]);
+      return;
+    }
+    const unsub = subscribeShareSubmissions(
+      effectiveActiveList.shareId,
+      user.uid,
+      (items) => setSubmissions(items)
+    );
+    return unsub;
+  }, [user, effectiveActiveList?.shareId, effectiveActiveList?.shareEnabled]);
+
+  const pendingSubmissionsCount = useMemo(
+    () => submissions.filter((s) => s.status === 'pending').length,
+    [submissions]
+  );
+
+  // Daily browser notification digest check
+  useEffect(() => {
+    if (
+      !effectiveActiveList?.reminderSettings?.browserDigestEnabled ||
+      effectiveEvents.length === 0 ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const storageKey = 'luach_ivri_notif_' + effectiveActiveList.id + '_' + todayIso;
+    try {
+      if (localStorage.getItem(storageKey)) return;
+    } catch {
+      return;
+    }
+    const occs = computeAllUpcomingOccurrences(
+      effectiveEvents,
+      effectiveActiveList,
+      effectiveContacts
+    ).filter((o) => o.daysFromToday === 0 || o.daysFromToday === 1);
+    if (occs.length === 0) return;
+
+    const preview = occs
+      .slice(0, 3)
+      .map((o) => (o.daysFromToday === 0 ? 'היום: ' : 'מחר: ') + o.renderedTitle)
+      .join(' · ');
+    const more = occs.length > 3 ? ' ועוד ' + (occs.length - 3) : '';
+    try {
+      new Notification('לוח עברי — ' + effectiveActiveList.name, {
+        body: preview + more,
+        tag: storageKey,
+      });
+      localStorage.setItem(storageKey, '1');
+    } catch {
+      // ignore Notification errors
+    }
+  }, [effectiveActiveList, effectiveEvents, effectiveContacts]);
 
   const hasPendingSync = useMemo(() => {
     if (!user || !effectiveActiveList || !effectiveActiveList.googleCalendarId) {
       return false;
     }
     if (effectiveEvents.length === 0) return false;
-    const currentHash = computeListSyncSignature(effectiveActiveList, effectiveEvents);
+    const currentHash = computeListSyncSignature(
+      effectiveActiveList,
+      effectiveEvents,
+      effectiveContacts
+    );
     if (!effectiveActiveList.lastSyncedHash) {
       return true;
     }
     return effectiveActiveList.lastSyncedHash !== currentHash;
-  }, [user, effectiveActiveList, effectiveEvents]);
+  }, [user, effectiveActiveList, effectiveEvents, effectiveContacts]);
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
@@ -627,8 +746,123 @@ function MainApp() {
 
   const handleExportExcel = () => {
     if (!effectiveActiveList) return;
-    exportEventsToExcel(effectiveActiveList, effectiveEvents);
+    exportEventsToExcel(effectiveActiveList, effectiveEvents, effectiveContacts);
     showToast('קובץ האקסל הורד למחשב שלך');
+  };
+
+  const handleAddContact = async (input: ContactPayloadInput): Promise<string> => {
+    if (user) {
+      return addUserContact(user.uid, input);
+    }
+    const id = 'offline_ct_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    setOfflineContacts((prev) => [
+      ...prev,
+      {
+        id,
+        ownerId: 'offline',
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        email: (input.email || '').trim(),
+        phone: (input.phone || '').trim(),
+        notes: (input.notes || '').trim(),
+        tags: input.tags || [],
+      },
+    ]);
+    return id;
+  };
+
+  const handleUpdateContact = async (
+    contactId: string,
+    input: ContactPayloadInput
+  ): Promise<void> => {
+    if (user) {
+      await updateUserContact(user.uid, contactId, input);
+      return;
+    }
+    setOfflineContacts((prev) =>
+      prev.map((c) =>
+        c.id === contactId
+          ? {
+              ...c,
+              firstName: input.firstName.trim(),
+              lastName: input.lastName.trim(),
+              email: (input.email || '').trim(),
+              phone: (input.phone || '').trim(),
+              notes: (input.notes || '').trim(),
+              tags: input.tags || [],
+            }
+          : c
+      )
+    );
+  };
+
+  const handleDeleteContact = async (contactId: string): Promise<void> => {
+    if (user) {
+      await deleteUserContact(user.uid, contactId);
+      return;
+    }
+    setOfflineContacts((prev) => prev.filter((c) => c.id !== contactId));
+  };
+
+  const handleBulkUpsertContacts = async (
+    toCreate: ContactPayloadInput[],
+    toUpdate: Array<{ id: string; data: ContactPayloadInput }> = []
+  ): Promise<{ added: number; updated: number }> => {
+    if (user) {
+      return bulkUpsertUserContacts(user.uid, toCreate, toUpdate);
+    }
+    const stamp = Date.now();
+    const updMap = new Map(toUpdate.map((u) => [u.id, u.data]));
+    setOfflineContacts((prev) => [
+      ...prev.map((c) => {
+        const u = updMap.get(c.id);
+        return u
+          ? {
+              ...c,
+              firstName: u.firstName.trim(),
+              lastName: u.lastName.trim(),
+              email: (u.email || '').trim(),
+              phone: (u.phone || '').trim(),
+              notes: (u.notes || '').trim(),
+              tags: u.tags || [],
+            }
+          : c;
+      }),
+      ...toCreate.map((c, idx) => ({
+        id: 'offline_ct_' + stamp + '_' + idx,
+        ownerId: 'offline',
+        firstName: c.firstName.trim(),
+        lastName: c.lastName.trim(),
+        email: (c.email || '').trim(),
+        phone: (c.phone || '').trim(),
+        notes: (c.notes || '').trim(),
+        tags: c.tags || [],
+      })),
+    ]);
+    return { added: toCreate.length, updated: toUpdate.length };
+  };
+
+  const handleImportBirthdaysAsEvents = async (
+    items: Array<
+      Omit<HebrewEventDoc, 'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'>
+    >
+  ): Promise<number> => {
+    if (!effectiveActiveList || items.length === 0) return 0;
+    if (user) {
+      const res = await bulkImportEvents(effectiveActiveList.id, user.uid, items, []);
+      return res.added;
+    }
+    const stamp = Date.now();
+    setOfflineEvents((prev) => [
+      ...prev,
+      ...items.map((item, idx) => ({
+        ...item,
+        id: 'offline_ct_ev_' + stamp + '_' + idx,
+        listId: effectiveActiveList.id,
+        ownerId: 'offline',
+      })),
+    ]);
+    return items.length;
   };
 
   const handleBulkDelete = (selected: HebrewEventDoc[]) => {
@@ -867,7 +1101,11 @@ function MainApp() {
 
   const handleDownloadIcs = () => {
     if (!effectiveActiveList) return;
-    const occs = computeAllUpcomingOccurrences(effectiveEvents, effectiveActiveList).filter(
+    const occs = computeAllUpcomingOccurrences(
+      effectiveEvents,
+      effectiveActiveList,
+      effectiveContacts
+    ).filter(
       (o) => o.daysFromToday >= 0
     );
     const content = generateIcsContent(
@@ -879,7 +1117,10 @@ function MainApp() {
     showToast('קובץ ICS הורד למחשב שלך');
   };
 
-  const handleToggleShare = async (enable: boolean): Promise<string> => {
+  const handleToggleShare = async (
+    enable: boolean,
+    allowSubmissions?: boolean
+  ): Promise<string> => {
     if (!effectiveActiveList || !user) {
       showToast('יש להתחבר עם Google כדי להפעיל קישור שיתוף ציבורי');
       return '';
@@ -887,10 +1128,96 @@ function MainApp() {
     const shareId = await syncSharedListSnapshot(
       effectiveActiveList,
       effectiveEvents,
-      enable
+      enable,
+      allowSubmissions
     );
     showToast(enable ? 'קישור הצפייה הציבורי פעיל ומעודכן' : 'השיתוף הציבורי כובה');
     return shareId;
+  };
+
+  const handleApproveSubmission = async (
+    sub: EventSubmissionDoc,
+    alsoSaveContact: boolean
+  ) => {
+    if (!user || !effectiveActiveList || !effectiveActiveList.shareId) return;
+    let linkedContactId = '';
+    if (alsoSaveContact && (sub.email || sub.phone)) {
+      const existing = effectiveContacts.find(
+        (c) =>
+          (sub.email && c.email.toLowerCase() === sub.email.toLowerCase()) ||
+          (sub.phone && c.phone.replace(/[^\d+]/g, '') === sub.phone.replace(/[^\d+]/g, ''))
+      );
+      if (existing) {
+        linkedContactId = existing.id;
+      } else {
+        linkedContactId = await handleAddContact({
+          firstName: sub.firstName,
+          lastName: sub.lastName,
+          email: sub.email,
+          phone: sub.phone,
+          notes: sub.notes,
+          tags: ['משותף'],
+        });
+      }
+    }
+    const addedEv: Omit<
+      HebrewEventDoc,
+      'id' | 'listId' | 'ownerId' | 'createdAt' | 'updatedAt'
+    > = {
+      firstName: sub.firstName,
+      lastName: sub.lastName,
+      eventType: sub.eventType,
+      gender: sub.gender,
+      sourceCalendar: sub.sourceCalendar,
+      gregYear: sub.gregYear,
+      gregMonth: sub.gregMonth,
+      gregDay: sub.gregDay,
+      afterSunset: sub.afterSunset,
+      hebDay: sub.hebDay,
+      hebMonth: sub.hebMonth,
+      hebYear: sub.hebYear,
+      adarPreference: sub.adarPreference,
+      enableMilestones: sub.eventType === 'birthday',
+      email: sub.email || '',
+      phone: sub.phone || '',
+      contactId: linkedContactId,
+      notes: sub.notes || '',
+    };
+    const newId = await addHebrewEvent(effectiveActiveList.id, user.uid, addedEv);
+    await updateSubmissionStatus(
+      effectiveActiveList.shareId,
+      sub.id,
+      'approved',
+      user.uid
+    );
+    if (effectiveActiveList.shareEnabled) {
+      await syncSharedListSnapshot(
+        effectiveActiveList,
+        [
+          ...effectiveEvents,
+          {
+            ...addedEv,
+            id: newId,
+            listId: effectiveActiveList.id,
+            ownerId: user.uid,
+          },
+        ],
+        true,
+        effectiveActiveList.allowSubmissions
+      );
+    }
+    showToast('האירוע של ' + [sub.firstName, sub.lastName].filter(Boolean).join(' ') + ' אושר ונוסף לרשימה');
+  };
+
+  const handleRejectSubmission = async (sub: EventSubmissionDoc) => {
+    if (!user || !effectiveActiveList?.shareId) return;
+    await updateSubmissionStatus(
+      effectiveActiveList.shareId,
+      sub.id,
+      'rejected',
+      user.uid
+    );
+    showToast('הבקשה סומנה כנדחתה');
   };
 
   // ---------- Render: Standalone Privacy Policy Mode (?privacy=1) ----------
@@ -949,11 +1276,26 @@ function MainApp() {
               </p>
             </div>
           ) : (
-            <TimelineDisplayPage
-              list={sharedData.list}
-              events={sharedData.events}
-              isSharedView
-            />
+            <>
+              <TimelineDisplayPage
+                list={sharedData.list}
+                events={sharedData.events}
+                isSharedView
+                onOpenSubmissionModal={
+                  sharedData.list.allowSubmissions
+                    ? () => setIsSubmissionModalOpen(true)
+                    : undefined
+                }
+              />
+              {shareParam && sharedData.list.allowSubmissions && (
+                <SubmissionModal
+                  open={isSubmissionModalOpen}
+                  shareId={shareParam}
+                  list={sharedData.list}
+                  onClose={() => setIsSubmissionModalOpen(false)}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -996,6 +1338,7 @@ function MainApp() {
               { k: 'events', l: 'אירועים' },
               { k: 'timeline', l: 'ציר זמן' },
               { k: 'templates', l: 'תבניות' },
+              { k: 'contacts', l: 'אנשי קשר' },
             ] as const
           ).map((item) => (
             <button
@@ -1105,14 +1448,19 @@ function MainApp() {
                   list={effectiveActiveList}
                   lists={effectiveLists}
                   events={effectiveEvents}
+                  contacts={effectiveContacts}
                   isLoading={isLoadingEvents}
                   hasPendingSync={hasPendingSync}
+                  pendingSubmissionsCount={pendingSubmissionsCount}
+                  onOpenSubmissionsInbox={() => setIsSubmissionsInboxOpen(true)}
                   onAddEvent={() => {
                     setEditingEvent(null);
+                    setPrefillContactForEvent(null);
                     setIsEventModalOpen(true);
                   }}
                   onEditEvent={(ev) => {
                     setEditingEvent(ev);
+                    setPrefillContactForEvent(null);
                     setIsEventModalOpen(true);
                   }}
                   onDeleteEvent={handleDeleteEvent}
@@ -1136,6 +1484,26 @@ function MainApp() {
                 <TimelineDisplayPage
                   list={effectiveActiveList}
                   events={effectiveEvents}
+                  contacts={effectiveContacts}
+                  userEmail={user?.email || ''}
+                />
+              ) : activeView === 'contacts' ? (
+                <ContactsDirectory
+                  contacts={effectiveContacts}
+                  events={effectiveEvents}
+                  activeList={effectiveActiveList}
+                  isSignedIn={Boolean(user)}
+                  onAddContact={handleAddContact}
+                  onUpdateContact={handleUpdateContact}
+                  onDeleteContact={handleDeleteContact}
+                  onBulkUpsertContacts={handleBulkUpsertContacts}
+                  onImportBirthdaysAsEvents={handleImportBirthdaysAsEvents}
+                  onCreateEventForContact={(contact) => {
+                    setEditingEvent(null);
+                    setPrefillContactForEvent(contact);
+                    setIsEventModalOpen(true);
+                  }}
+                  showToast={showToast}
                 />
               ) : (
                 <TemplatesStudio
@@ -1158,11 +1526,23 @@ function MainApp() {
             open={isEventModalOpen}
             list={effectiveActiveList}
             editingEvent={editingEvent}
+            contacts={effectiveContacts}
+            prefillContact={prefillContactForEvent}
+            onSaveContact={handleAddContact}
             onClose={() => {
               setIsEventModalOpen(false);
               setEditingEvent(null);
+              setPrefillContactForEvent(null);
             }}
             onSave={handleSaveEvent}
+          />
+
+          <SubmissionsInboxModal
+            open={isSubmissionsInboxOpen}
+            submissions={submissions}
+            onClose={() => setIsSubmissionsInboxOpen(false)}
+            onApprove={handleApproveSubmission}
+            onReject={handleRejectSubmission}
           />
 
           <ExcelImportModal
@@ -1202,6 +1582,7 @@ function MainApp() {
             open={isSyncModalOpen}
             list={effectiveActiveList}
             events={effectiveEvents}
+            contacts={effectiveContacts}
             onClose={() => setIsSyncModalOpen(false)}
             onOpenReminderSettings={() => {
               setIsSyncModalOpen(false);

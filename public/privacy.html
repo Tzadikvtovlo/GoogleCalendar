@@ -57,6 +57,17 @@
           </ul>
         </li>
         <li>
+          <strong>Google Contacts Data (optional, requested separately only when you click Import from or Export to Google Contacts):</strong>
+          <ul>
+            <li>
+              <code>https://www.googleapis.com/auth/contacts.readonly</code> — Reads your Google Contacts and contact group labels only when you initiate a contact import (including filtering by a selected label).
+            </li>
+            <li>
+              <code>https://www.googleapis.com/auth/contacts</code> — Creates or updates contacts and assigns your selected contact group label in Google Contacts only when you explicitly click Export to Google Contacts.
+            </li>
+          </ul>
+        </li>
+        <li>
           <strong>User-Entered Content:</strong> Names, Hebrew/Gregorian dates, event categories, sunset preferences, Adar leap-year preferences, and optional notes entered or uploaded by you.
         </li>
         <li>
@@ -140,7 +151,7 @@
         </p>
         <h2>1. גישה לנתונים (Data Access)</h2>
         <p>
-          בעת התחברות מרצון לאתר (<code>openid, email, profile</code>), המערכת ניגשת לפרטי זיהוי בסיסיים בלבד (שם תצוגה, אימייל ומזהה משתמש) לצורך אימות והפרדת רשימות. הרשאות יומן Google (<code>calendar.calendarlist.readonly</code>, <code>calendar.calendars</code>, <code>calendar.events</code>) מבוקשות בנפרד אך ורק בעת לחיצה מפורשת על ייבוא או סנכרון ליומן. המערכת אינה אוספת נתונים מצרפיים או אנונימיים מחשבון Google.
+          בעת התחברות מרצון לאתר (<code>openid, email, profile</code>), המערכת ניגשת לפרטי זיהוי בסיסיים בלבד (שם תצוגה, אימייל ומזהה משתמש) לצורך אימות והפרדת רשימות. הרשאות יומן Google (<code>calendar.calendarlist.readonly</code>, <code>calendar.calendars</code>, <code>calendar.events</code>) והרשאות אנשי הקשר האופציונליות (<code>contacts.readonly</code>, <code>contacts</code>) מבוקשות בנפרד אך ורק בעת לחיצה מפורשת על ייבוא/סנכרון ליומן או ייבוא/ייצוא אנשי קשר. המערכת אינה אוספת נתונים מצרפיים או אנונימיים מחשבון Google.
         </p>
         <h2>2. שימוש והעברת נתונים (Data Use &amp; Transfer)</h2>
         <p>

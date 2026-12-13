@@ -23,6 +23,7 @@ export interface ReminderSettings {
   preset: ReminderTimingPreset;
   advanceBeforeShabbatChag: boolean;
   erevShabbatChagHour: number; // 8..16 (e.g. 13 => 13:00 on Erev Shabbat/Chag)
+  browserDigestEnabled?: boolean;
 }
 
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
@@ -30,6 +31,7 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   preset: 'evening_before_20',
   advanceBeforeShabbatChag: true,
   erevShabbatChagHour: 13,
+  browserDigestEnabled: false,
 };
 
 export const REMINDER_PRESET_LABELS: Record<ReminderTimingPreset, string> = {
@@ -85,6 +87,7 @@ export interface EventListDoc {
   lastSyncedHash?: string;
   shareEnabled: boolean;
   shareId: string;
+  allowSubmissions?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -111,7 +114,56 @@ export interface HebrewEventDoc {
   endTime?: string; // "HH:MM" (24h) or ""
   recurrenceFrequency?: RecurrenceFrequency; // default 'yearly'
   monthlyCount?: number; // 1..120 months when recurrenceFrequency === 'monthly'
+  email?: string;
+  phone?: string;
+  contactId?: string;
   notes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ContactDoc {
+  id: string;
+  ownerId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  tags: string[];
+  notes: string;
+  googleResourceName?: string;
+  googleEtag?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface EventSubmissionDoc {
+  id: string;
+  shareId: string;
+  listId: string;
+  ownerId: string;
+  submitterName: string;
+  firstName: string;
+  lastName: string;
+  eventType: EventType;
+  gender: Gender;
+  sourceCalendar: SourceCalendar;
+  gregYear: number;
+  gregMonth: number;
+  gregDay: number;
+  afterSunset: boolean;
+  hebDay: number;
+  hebMonth: number;
+  hebYear: number;
+  adarPreference: AdarPreference;
+  startTime?: string;
+  endTime?: string;
+  email?: string;
+  phone?: string;
+  notes: string;
+  status: SubmissionStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -159,6 +211,8 @@ export interface ComputedOccurrence {
   isShabbatOrChag?: boolean;
   holyDayLabel?: string | null;
   reminderInfo?: OccurrenceReminderInfo | null;
+  resolvedEmail?: string;
+  resolvedPhone?: string;
 }
 
 export interface UserProfileDoc {
@@ -188,6 +242,8 @@ export type ExcelColumnField =
   | 'hebYear'
   | 'afterSunset'
   | 'adarPreference'
+  | 'email'
+  | 'phone'
   | 'notes';
 
 export const DEFAULT_TEMPLATES: EventTemplates = {
@@ -257,6 +313,8 @@ export const TEMPLATE_TOKENS: { token: string; label: string; example: string }[
   { token: '{{פרשה}}', label: 'פרשת השבוע', example: 'תצווה' },
   { token: '{{סוג_אירוע}}', label: 'סוג האירוע', example: 'יום הולדת' },
   { token: '{{שעה}}', label: 'שעת האירוע', example: '18:00–19:30' },
+  { token: '{{כתובת מייל}}', label: 'כתובת מייל', example: 'yossi@example.com' },
+  { token: '{{טלפון}}', label: 'טלפון', example: '050-1234567' },
   { token: '{{הערות}}', label: 'הערות', example: 'נולד בבוקר' },
 ];
 
