@@ -6,7 +6,7 @@ interface ShareModalProps {
   open: boolean;
   list: EventListDoc;
   onClose: () => void;
-  onToggleShare: (enable: boolean) => Promise<string>;
+  onToggleShare: (enable: boolean, allowSubmissions?: boolean) => Promise<string>;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
@@ -17,6 +17,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 }) => {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [allowSubmissions, setAllowSubmissions] = useState(Boolean(list.allowSubmissions));
+
+  React.useEffect(() => {
+    if (open) {
+      setAllowSubmissions(Boolean(list.allowSubmissions));
+    }
+  }, [open, list.allowSubmissions]);
 
   if (!open) return null;
 
@@ -27,16 +34,28 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const handleToggle = async () => {
     setIsUpdating(true);
     try {
-      await onToggleShare(!list.shareEnabled);
+      await onToggleShare(!list.shareEnabled, allowSubmissions);
     } finally {
       setIsUpdating(false);
+    }
+  };
+
+  const handleToggleSubmissions = async (nextVal: boolean) => {
+    setAllowSubmissions(nextVal);
+    if (list.shareEnabled) {
+      setIsUpdating(true);
+      try {
+        await onToggleShare(true, nextVal);
+      } finally {
+        setIsUpdating(false);
+      }
     }
   };
 
   const handleRefreshSnapshot = async () => {
     setIsUpdating(true);
     try {
-      await onToggleShare(true);
+      await onToggleShare(true, allowSubmissions);
     } finally {
       setIsUpdating(false);
     }
@@ -102,6 +121,24 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               : 'הפעל קישור צפייה'}
           </button>
         </div>
+
+        <label className="flex items-start gap-2.5 p-3.5 rounded-xl surface-inset text-xs text-stone-700 dark:text-purple-100 cursor-pointer">
+          <input
+            type="checkbox"
+            disabled={isUpdating}
+            checked={allowSubmissions}
+            onChange={(e) => void handleToggleSubmissions(e.target.checked)}
+            className="mt-0.5 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
+          />
+          <span>
+            <strong className="font-semibold text-purple-950 dark:text-amber-100 block">
+              אפשר למבקרים לשלוח הצעה לתאריך חדש (&quot;הוסף את התאריך שלך&quot;)
+            </strong>
+            <span className="text-[11px] text-stone-600 dark:text-purple-200/75 block mt-0.5 leading-relaxed">
+              בני משפחה יוכלו למלא טופס קצר בדף השיתוף. כל הצעה תמתין לאישור שלך לפני שתיכנס לרשימה (פרטי מייל וטלפון נשמרים לבעל הרשימה בלבד ולא נחשפים לציבור).
+            </span>
+          </span>
+        </label>
 
         {list.shareEnabled && shareUrl && (
           <div className="space-y-3">

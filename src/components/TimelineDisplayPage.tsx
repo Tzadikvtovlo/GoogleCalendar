@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, Clock, Download, Printer, Search } from 'lucide-react';
+import { Bell, Check, Clock, Copy, Download, Mail, MessageSquare, Phone, PlusCircle, Printer, Search } from 'lucide-react';
 import {
+  ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
   EVENT_TYPE_LABELS,
   EventListDoc,
@@ -8,6 +9,8 @@ import {
   HebrewEventDoc,
 } from '../types/calendar';
 import {
+  buildGreetingMessage,
+  buildMonthlyDigestText,
   computeAllUpcomingOccurrences,
   formatRoundMilestoneLabel,
   formatTimeRange,
@@ -17,7 +20,10 @@ import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
 interface TimelineDisplayPageProps {
   list: EventListDoc;
   events: HebrewEventDoc[];
+  contacts?: ContactDoc[];
+  userEmail?: string;
   isSharedView?: boolean;
+  onOpenSubmissionModal?: () => void;
 }
 
 const HEB_GREG_MONTHS = [
@@ -38,17 +44,27 @@ const HEB_GREG_MONTHS = [
 export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
   list,
   events,
+  contacts = [],
+  userEmail = '',
   isSharedView = false,
+  onOpenSubmissionModal,
 }) => {
   const [rangeFilter, setRangeFilter] = useState<'30d' | '365d' | 'all'>('365d');
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
   const [search, setSearch] = useState('');
+  const [copiedOccKey, setCopiedOccKey] = useState<string | null>(null);
+  const [copiedDigest, setCopiedDigest] = useState(false);
 
   const allOccurrences = useMemo(() => {
-    return computeAllUpcomingOccurrences(events, list).filter(
+    return computeAllUpcomingOccurrences(events, list, contacts).filter(
       (occ) => occ.daysFromToday >= 0
     );
-  }, [events, list]);
+  }, [events, list, contacts]);
+
+  const monthlyDigest = useMemo(
+    () => buildMonthlyDigestText(list.name, allOccurrences, 30),
+    [list.name, allOccurrences]
+  );
 
   const filteredOccurrences = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -129,7 +145,17 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
             </p>
           </div>
 
-          <div className="no-print flex items-center gap-2.5 shrink-0">
+          <div className="no-print flex flex-wrap items-center gap-2.5 shrink-0">
+            {isSharedView && list.allowSubmissions && onOpenSubmissionModal && (
+              <button
+                type="button"
+                onClick={onOpenSubmissionModal}
+                className="royal-cta-btn inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <PlusCircle size={15} />
+                <span>הוסף את התאריך שלך</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -231,6 +257,37 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
             />
           </div>
         </div>
+
+        {/* Monthly 30-day Digest Strip */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl surface-inset text-xs">
+          <div className="text-purple-950 dark:text-amber-100">
+            <strong className="font-semibold">סיכום 30 הימים הקרובים:</strong>{' '}
+            {summary.next30 === 0
+              ? 'אין אירועים מתוכננים בחודש הקרוב'
+              : summary.next30 + ' מועדים קרובים — מוכנים להעתקה או שליחה במייל'}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(monthlyDigest.body);
+                setCopiedDigest(true);
+                setTimeout(() => setCopiedDigest(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40 cursor-pointer"
+            >
+              {copiedDigest ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+              <span>{copiedDigest ? 'הסיכום הועתק' : 'העתק סיכום חודשי'}</span>
+            </button>
+            <a
+              href={'mailto:' + encodeURIComponent(userEmail) + '?subject=' + encodeURIComponent(monthlyDigest.subject) + '&body=' + encodeURIComponent(monthlyDigest.body)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40"
+            >
+              <Mail size={13} />
+              <span>שלח סיכום במייל</span>
+            </a>
+          </div>
+        </div>
       </div>
 
       {/* Grouped Timeline */}
@@ -257,6 +314,9 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
               <div className="divide-y divide-amber-800/12 dark:divide-amber-400/12">
                 {group.items.map((occ) => {
                   const mLabel = milestoneBadge(occ);
+                  const greeting = buildGreetingMessage(occ);
+                  const isCopied = copiedOccKey === occ.occurrenceKey;
+                  const cleanPhone = occ.resolvedPhone ? occ.resolvedPhone.replace(/[^\d+]/g, '') : '';
                   return (
                     <div
                       key={occ.occurrenceKey}
@@ -311,6 +371,47 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                             <span>תזכורת מוקדמת לערב שבת/חג: {occ.reminderInfo.reminderDateLabel}</span>
                           </div>
                         )}
+                        <div className="no-print flex flex-wrap items-center gap-1.5 pt-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(greeting.body);
+                              setCopiedOccKey(occ.occurrenceKey);
+                              setTimeout(() => setCopiedOccKey((prev) => (prev === occ.occurrenceKey ? null : prev)), 2000);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-amber-800/20 dark:border-amber-400/20 bg-[#fcf8ef] dark:bg-[#1a0d30] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                          >
+                            {isCopied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                            <span>{isCopied ? 'הברכה הועתקה' : 'העתק ברכה'}</span>
+                          </button>
+                          {!isSharedView && occ.resolvedEmail && (
+                            <a
+                              href={'mailto:' + occ.resolvedEmail + '?subject=' + encodeURIComponent(greeting.subject) + '&body=' + encodeURIComponent(greeting.body)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-amber-800/20 dark:border-amber-400/20 bg-[#fcf8ef] dark:bg-[#1a0d30] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40"
+                            >
+                              <Mail size={11} />
+                              <span>מייל</span>
+                            </a>
+                          )}
+                          {!isSharedView && cleanPhone && (
+                            <>
+                              <a
+                                href={'tel:' + cleanPhone}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-amber-800/20 dark:border-amber-400/20 bg-[#fcf8ef] dark:bg-[#1a0d30] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40"
+                              >
+                                <Phone size={11} />
+                                <span>התקשר</span>
+                              </a>
+                              <a
+                                href={'sms:' + cleanPhone + '?body=' + encodeURIComponent(greeting.body)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-amber-800/20 dark:border-amber-400/20 bg-[#fcf8ef] dark:bg-[#1a0d30] text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40"
+                              >
+                                <MessageSquare size={11} />
+                                <span>SMS</span>
+                              </a>
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       <div className="text-left shrink-0 font-mono-num">
