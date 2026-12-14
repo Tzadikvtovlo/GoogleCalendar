@@ -63,12 +63,18 @@ service cloud.firestore {
     function isValidMilestones(m) {
       return m is map
         && m.keys().hasAll(['chalakah', 'batMitzvah', 'barMitzvah'])
-        && m.keys().hasOnly(['chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months', 'roundYears'])
+        && m.keys().hasOnly([
+          'chalakah', 'batMitzvah', 'barMitzvah', 'yahrzeit11Months',
+          'yahrzeit11MonthTiming', 'roundYears', 'yahrzeitDay30Rule', 'generalDay30Rule'
+        ])
         && m.chalakah is bool
         && m.batMitzvah is bool
         && m.barMitzvah is bool
         && (!m.keys().hasAny(['yahrzeit11Months']) || m.yahrzeit11Months is bool)
-        && (!m.keys().hasAny(['roundYears']) || m.roundYears is bool);
+        && (!m.keys().hasAny(['yahrzeit11MonthTiming']) || (m.yahrzeit11MonthTiming is string && (m.yahrzeit11MonthTiming == 'exact' || m.yahrzeit11MonthTiming == 'day_before')))
+        && (!m.keys().hasAny(['roundYears']) || m.roundYears is bool)
+        && (!m.keys().hasAny(['yahrzeitDay30Rule']) || (m.yahrzeitDay30Rule is string && (m.yahrzeitDay30Rule == 'day29' || m.yahrzeitDay30Rule == 'rosh_chodesh' || m.yahrzeitDay30Rule == 'first_year_rosh_chodesh')))
+        && (!m.keys().hasAny(['generalDay30Rule']) || (m.generalDay30Rule is string && (m.generalDay30Rule == 'rosh_chodesh' || m.generalDay30Rule == 'day29')));
     }
 
     function isValidTimeHHMM(val) {
@@ -87,12 +93,22 @@ service cloud.firestore {
       return pref is string && pref.size() <= 16 && (pref == 'adar_b' || pref == 'adar_a' || pref == 'both');
     }
 
+    function isValidPerTypePresets(p) {
+      return p is map
+        && p.keys().hasOnly(['birthday', 'anniversary', 'yahrzeit', 'unspecified'])
+        && (!p.keys().hasAny(['birthday']) || (p.birthday is string && p.birthday.size() <= 32))
+        && (!p.keys().hasAny(['anniversary']) || (p.anniversary is string && p.anniversary.size() <= 32))
+        && (!p.keys().hasAny(['yahrzeit']) || (p.yahrzeit is string && p.yahrzeit.size() <= 32))
+        && (!p.keys().hasAny(['unspecified']) || (p.unspecified is string && p.unspecified.size() <= 32));
+    }
+
     function isValidReminderSettings(r) {
       return r is map
         && r.keys().hasAll(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour'])
-        && r.keys().hasOnly(['enabled', 'preset', 'advanceBeforeShabbatChag', 'erevShabbatChagHour', 'browserDigestEnabled'])
+        && r.keys().hasOnly(['enabled', 'preset', 'perTypePresets', 'advanceBeforeShabbatChag', 'erevShabbatChagHour', 'browserDigestEnabled'])
         && r.enabled is bool
         && r.preset is string && r.preset.size() <= 32
+        && (!r.keys().hasAny(['perTypePresets']) || isValidPerTypePresets(r.perTypePresets))
         && r.advanceBeforeShabbatChag is bool
         && r.erevShabbatChagHour is int && r.erevShabbatChagHour >= 8 && r.erevShabbatChagHour <= 16
         && (!r.keys().hasAny(['browserDigestEnabled']) || r.browserDigestEnabled is bool);
