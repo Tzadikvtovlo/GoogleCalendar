@@ -18,9 +18,30 @@ export type ReminderTimingPreset =
   | 'two_days_before_20'
   | 'week_before_10';
 
+export type YahrzeitDay30Rule = 'day29' | 'rosh_chodesh' | 'first_year_rosh_chodesh';
+export type GeneralDay30Rule = 'rosh_chodesh' | 'day29';
+export type Yahrzeit11MonthTiming = 'exact' | 'day_before';
+
+export const YAHRZEIT_DAY30_LABELS: Record<YahrzeitDay30Rule, string> = {
+  day29: 'תמיד כ״ט בחודש (המנהג המקובל ביארצייט)',
+  rosh_chodesh: 'תמיד א׳ בחודש הבא (כסלו / טבת / ניסן)',
+  first_year_rosh_chodesh: 'בשנה הראשונה א׳ בחודש הבא, ולאחר מכן כ״ט בחודש',
+};
+
+export const GENERAL_DAY30_LABELS: Record<GeneralDay30Rule, string> = {
+  rosh_chodesh: 'א׳ בחודש הבא (כסלו / טבת / ניסן — ברירת מחדל)',
+  day29: 'כ״ט בחודש (סוף החודש החסר)',
+};
+
+export const YAHRZEIT_11M_TIMING_LABELS: Record<Yahrzeit11MonthTiming, string> = {
+  exact: 'בתאריך המלא (השלמת י״א חודש)',
+  day_before: 'יום קודם (הנוהגים להפסיק קדיש יום לפני תום י״א חודש)',
+};
+
 export interface ReminderSettings {
   enabled: boolean;
   preset: ReminderTimingPreset;
+  perTypePresets?: Partial<Record<EventType, ReminderTimingPreset>>;
   advanceBeforeShabbatChag: boolean;
   erevShabbatChagHour: number; // 8..16 (e.g. 13 => 13:00 on Erev Shabbat/Chag)
   browserDigestEnabled?: boolean;
@@ -68,7 +89,10 @@ export interface MilestoneSettings {
   batMitzvah: boolean;
   barMitzvah: boolean;
   yahrzeit11Months?: boolean;
+  yahrzeit11MonthTiming?: Yahrzeit11MonthTiming;
   roundYears?: boolean;
+  yahrzeitDay30Rule?: YahrzeitDay30Rule;
+  generalDay30Rule?: GeneralDay30Rule;
 }
 
 export interface EventListDoc {
