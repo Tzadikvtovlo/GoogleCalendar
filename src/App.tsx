@@ -796,6 +796,84 @@ function MainApp() {
     );
   };
 
+  const handleMergeDuplicateEvent = async (
+    keptEvent: HebrewEventDoc,
+    patch: {
+      hebYear: number;
+      gregYear: number;
+      email: string;
+      phone: string;
+      contactId: string;
+      notes: string;
+    },
+    duplicateIdsToDelete: string[]
+  ): Promise<void> => {
+    if (!effectiveActiveList) return;
+    if (user) {
+      await updateHebrewEvent(effectiveActiveList.id, keptEvent.id, {
+        ...keptEvent,
+        ...patch,
+      });
+      for (const dupId of duplicateIdsToDelete) {
+        await deleteHebrewEvent(effectiveActiveList.id, dupId);
+      }
+    } else if (demoMode) {
+      const delSet = new Set(duplicateIdsToDelete);
+      setOfflineEvents((prev) =>
+        prev
+          .filter((e) => !delSet.has(e.id))
+          .map((e) => (e.id === keptEvent.id ? { ...e, ...patch } : e))
+      );
+    }
+    showToast(`מוזגו ונוקו ${duplicateIdsToDelete.length} כפילויות`);
+  };
+
+  const handleMergeDuplicateContact = async (
+    keptContact: ContactDoc,
+    patch: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      tags: string[];
+      notes: string;
+    },
+    duplicateIdsToDelete: string[]
+  ): Promise<void> => {
+    if (user) {
+      await updateUserContact(user.uid, keptContact.id, {
+        ...patch,
+        googleResourceName: keptContact.googleResourceName,
+        googleEtag: keptContact.googleEtag,
+      });
+      const delSet = new Set(duplicateIdsToDelete);
+      for (const ev of effectiveEvents) {
+        if (ev.contactId && delSet.has(ev.contactId) && effectiveActiveList) {
+          await updateHebrewEvent(effectiveActiveList.id, ev.id, {
+            ...ev,
+            contactId: keptContact.id,
+          });
+        }
+      }
+      for (const dupId of duplicateIdsToDelete) {
+        await deleteUserContact(user.uid, dupId);
+      }
+    } else if (demoMode) {
+      const delSet = new Set(duplicateIdsToDelete);
+      setOfflineContacts((prev) =>
+        prev
+          .filter((c) => !delSet.has(c.id))
+          .map((c) => (c.id === keptContact.id ? { ...c, ...patch } : c))
+      );
+      setOfflineEvents((prev) =>
+        prev.map((e) =>
+          e.contactId && delSet.has(e.contactId) ? { ...e, contactId: keptContact.id } : e
+        )
+      );
+    }
+    showToast(`מוזגו ${duplicateIdsToDelete.length} אנשי קשר כפולים`);
+  };
+
   const handleDeleteContact = async (contactId: string): Promise<void> => {
     if (user) {
       await deleteUserContact(user.uid, contactId);
@@ -1328,6 +1406,7 @@ function MainApp() {
           setIsExcelModalOpen(true);
         }}
         hasPendingSync={hasPendingSync}
+        contactsCount={effectiveContacts.length}
       />
 
       {/* Mobile Navigation Strip */}
@@ -1431,6 +1510,9 @@ function MainApp() {
                 }
                 setIsShareModalOpen(true);
               }}
+              activeView={activeView}
+              onOpenContacts={() => setActiveView('contacts')}
+              contactsCount={effectiveContacts.length}
               theme={theme}
               onToggleTheme={handleToggleTheme}
               user={user}
@@ -1479,6 +1561,7 @@ function MainApp() {
                     setIsSyncModalOpen(true);
                   }}
                   onUpdateYearsAhead={(y) => void handleUpdateYearsAhead(y)}
+                  onMergeDuplicateEvent={handleMergeDuplicateEvent}
                 />
               ) : activeView === 'timeline' ? (
                 <TimelineDisplayPage
@@ -1503,6 +1586,7 @@ function MainApp() {
                     setPrefillContactForEvent(contact);
                     setIsEventModalOpen(true);
                   }}
+                  onMergeDuplicateContact={handleMergeDuplicateContact}
                   showToast={showToast}
                 />
               ) : (
