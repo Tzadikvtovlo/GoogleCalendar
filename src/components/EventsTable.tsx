@@ -7,6 +7,7 @@ import {
   Copy,
   FileSpreadsheet,
   FileUp,
+  GitMerge,
   Inbox,
   Link2,
   Mail,
@@ -29,8 +30,10 @@ import {
   HebrewEventDoc,
 } from '../types/calendar';
 import { YearsAheadControl } from './YearsAheadControl';
+import { DuplicatesModal } from './DuplicatesModal';
 import {
   decodeEventNotes,
+  findDuplicateEventGroups,
   formatHebrewDate,
   formatRoundMilestoneLabel,
   formatTimeRange,
@@ -62,6 +65,18 @@ interface EventsTableProps {
   onOpenCalendarImport: (tab?: 'ics' | 'google') => void;
   onOpenGoogleSync: () => void;
   onUpdateYearsAhead: (years: number) => void;
+  onMergeDuplicateEvent?: (
+    keptEvent: HebrewEventDoc,
+    patch: {
+      hebYear: number;
+      gregYear: number;
+      email: string;
+      phone: string;
+      contactId: string;
+      notes: string;
+    },
+    duplicateIdsToDelete: string[]
+  ) => Promise<void>;
 }
 
 export const EventsTable: React.FC<EventsTableProps> = ({
@@ -83,13 +98,20 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   onOpenCalendarImport,
   onOpenGoogleSync,
   onUpdateYearsAhead,
+  onMergeDuplicateEvent,
 }) => {
+  const [isDupModalOpen, setIsDupModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkTypeTarget, setBulkTypeTarget] = useState<EventType | ''>('');
   const [bulkListTarget, setBulkListTarget] = useState<string>('');
   const [isBulkBusy, setIsBulkBusy] = useState(false);
+
+  const duplicateEventGroupsCount = useMemo(
+    () => findDuplicateEventGroups(events).length,
+    [events]
+  );
 
   const otherLists = useMemo(
     () => lists.filter((l) => l.id !== list.id),
@@ -287,6 +309,19 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               <FileSpreadsheet size={16} />
               <span>ייבוא מאקסל / Sheets</span>
             </button>
+            {onMergeDuplicateEvent && events.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setIsDupModalOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#1d1033] text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/40 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <GitMerge size={16} />
+                <span>
+                  איתור כפילויות
+                  {duplicateEventGroupsCount > 0 ? ` (${duplicateEventGroupsCount})` : ''}
+                </span>
+              </button>
+            )}
             {pendingSubmissionsCount > 0 && onOpenSubmissionsInbox && (
               <button
                 type="button"
@@ -779,6 +814,14 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           </div>
         )}
       </div>
+
+      <DuplicatesModal
+        open={isDupModalOpen}
+        mode="events"
+        events={events}
+        onMergeEventGroup={onMergeDuplicateEvent}
+        onClose={() => setIsDupModalOpen(false)}
+      />
     </div>
   );
 };

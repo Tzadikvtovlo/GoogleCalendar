@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   Check,
   Download,
+  GitMerge,
   Mail,
   MessageSquare,
   Pencil,
@@ -24,7 +25,8 @@ import {
 } from '../types/calendar';
 import { authorizeContactsToken } from '../lib/firebase';
 import { ContactPayloadInput } from '../lib/firestoreService';
-import { convertGregorianToHebrew } from '../lib/hebrewEngine';
+import { convertGregorianToHebrew, findDuplicateContactGroups } from '../lib/hebrewEngine';
+import { DuplicatesModal } from './DuplicatesModal';
 import {
   GoogleContactGroup,
   GoogleImportedContact,
@@ -55,6 +57,18 @@ interface ContactsDirectoryProps {
     >
   ) => Promise<number>;
   onCreateEventForContact: (contact: ContactDoc) => void;
+  onMergeDuplicateContact?: (
+    keptContact: ContactDoc,
+    patch: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      tags: string[];
+      notes: string;
+    },
+    duplicateIdsToDelete: string[]
+  ) => Promise<void>;
   showToast: (msg: string) => void;
 }
 
@@ -69,9 +83,15 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
   onBulkUpsertContacts,
   onImportBirthdaysAsEvents,
   onCreateEventForContact,
+  onMergeDuplicateContact,
   showToast,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [isDupModalOpen, setIsDupModalOpen] = useState(false);
+  const duplicateGroupsCount = useMemo(
+    () => findDuplicateContactGroups(contacts).length,
+    [contacts]
+  );
   const [tagFilter, setTagFilter] = useState<string>('ALL');
 
   // Add/Edit Contact Modal
@@ -609,6 +629,19 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
               <Download size={12} />
               <span>הורד CSV לגוגל</span>
             </button>
+            {onMergeDuplicateContact && contacts.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setIsDupModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md bg-[#f4ecdc] dark:bg-[#24133e] text-purple-950 dark:text-amber-100 hover:bg-[#eadcc3] dark:hover:bg-[#311a52] cursor-pointer"
+              >
+                <GitMerge size={12} />
+                <span>
+                  איתור כפילויות
+                  {duplicateGroupsCount > 0 ? ` (${duplicateGroupsCount})` : ''}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1214,6 +1247,14 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
           </div>
         </div>
       )}
+
+      <DuplicatesModal
+        open={isDupModalOpen}
+        mode="contacts"
+        contacts={contacts}
+        onMergeContactGroup={onMergeDuplicateContact}
+        onClose={() => setIsDupModalOpen(false)}
+      />
     </div>
   );
 };

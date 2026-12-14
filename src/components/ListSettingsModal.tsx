@@ -1,14 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, X } from 'lucide-react';
+import { Bell, Scale, X } from 'lucide-react';
 import {
   ADAR_PREFERENCE_LABELS,
   AdarPreference,
   DEFAULT_REMINDER_SETTINGS,
+  EVENT_TYPE_LABELS,
   EventListDoc,
+  EventType,
+  GENERAL_DAY30_LABELS,
+  GeneralDay30Rule,
   MilestoneSettings,
   REMINDER_PRESET_LABELS,
   ReminderSettings,
   ReminderTimingPreset,
+  YAHRZEIT_11M_TIMING_LABELS,
+  YAHRZEIT_DAY30_LABELS,
+  Yahrzeit11MonthTiming,
+  YahrzeitDay30Rule,
 } from '../types/calendar';
 import { YearsAheadControl } from './YearsAheadControl';
 
@@ -26,6 +34,8 @@ interface ListSettingsModalProps {
   }) => Promise<void>;
 }
 
+const EVENT_TYPES_FOR_REMINDERS: EventType[] = ['birthday', 'anniversary', 'yahrzeit', 'unspecified'];
+
 export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
   open,
   list,
@@ -40,11 +50,15 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
   );
   const [milestones, setMilestones] = useState<MilestoneSettings>({
     yahrzeit11Months: true,
+    yahrzeit11MonthTiming: 'exact',
+    yahrzeitDay30Rule: 'day29',
+    generalDay30Rule: 'rosh_chodesh',
     ...list.milestones,
   });
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(
     list.reminderSettings || DEFAULT_REMINDER_SETTINGS
   );
+  const [showPerTypeReminders, setShowPerTypeReminders] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -55,9 +69,16 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
     setDefaultAdarPreference(list.defaultAdarPreference);
     setMilestones({
       yahrzeit11Months: true,
+      yahrzeit11MonthTiming: 'exact',
+      yahrzeitDay30Rule: 'day29',
+      generalDay30Rule: 'rosh_chodesh',
       ...list.milestones,
     });
-    setReminderSettings(list.reminderSettings || DEFAULT_REMINDER_SETTINGS);
+    const rem = list.reminderSettings || DEFAULT_REMINDER_SETTINGS;
+    setReminderSettings(rem);
+    setShowPerTypeReminders(
+      Boolean(rem.perTypePresets && Object.keys(rem.perTypePresets).length > 0)
+    );
   }, [open, list]);
 
   if (!open) return null;
@@ -79,6 +100,21 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const updatePerTypePreset = (type: EventType, val: string) => {
+    setReminderSettings((prev) => {
+      const nextPerType = { ...(prev.perTypePresets || {}) };
+      if (!val) {
+        delete nextPerType[type];
+      } else {
+        nextPerType[type] = val as ReminderTimingPreset;
+      }
+      return {
+        ...prev,
+        perTypePresets: Object.keys(nextPerType).length > 0 ? nextPerType : undefined,
+      };
+    });
   };
 
   return (
@@ -162,7 +198,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Reminders & Shabbat/Chag Advance */}
+          {/* Reminders & Per-Type Overrides */}
           <div className="p-4 rounded-xl surface-inset space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-semibold text-purple-950 dark:text-amber-100">
@@ -190,7 +226,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
               <div className="space-y-3 pt-1">
                 <div>
                   <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
-                    מתי להקפיץ תזכורת?
+                    ברירת מחדל — מתי להקפיץ תזכורת?
                   </label>
                   <select
                     value={reminderSettings.preset}
@@ -210,6 +246,42 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* Per-Event-Type Custom Reminder Timings */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowPerTypeReminders((prev) => !prev)}
+                    className="text-[11px] font-semibold text-purple-900 dark:text-amber-300 hover:underline cursor-pointer"
+                  >
+                    {showPerTypeReminders
+                      ? 'הסתר תזכורת שונה לפי סוג אירוע'
+                      : '+ הגדר תזכורת שונה לפי סוג אירוע (יארצייט / יום הולדת / נישואין)'}
+                  </button>
+                  {showPerTypeReminders && (
+                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-lg bg-[#fffdf8]/70 dark:bg-[#110820]/60 border border-amber-800/15 dark:border-amber-400/15">
+                      {EVENT_TYPES_FOR_REMINDERS.map((evType) => (
+                        <div key={evType}>
+                          <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                            {EVENT_TYPE_LABELS[evType]}
+                          </label>
+                          <select
+                            value={reminderSettings.perTypePresets?.[evType] || ''}
+                            onChange={(e) => updatePerTypePreset(evType, e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                          >
+                            <option value="">כמו ברירת המחדל של הרשימה</option>
+                            {Object.entries(REMINDER_PRESET_LABELS).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <label className="flex items-start gap-2.5 text-xs text-stone-800 dark:text-purple-100 cursor-pointer">
@@ -314,6 +386,58 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
             </div>
           </div>
 
+          {/* Halachic Missing Day 30 Rules */}
+          <div className="p-4 rounded-xl surface-inset space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-purple-950 dark:text-amber-100">
+              <Scale size={15} className="text-purple-900 dark:text-amber-300" />
+              <span>מנהגי יום ל׳ בחודש חסר (ל׳ חשון, ל׳ כסלו, ל׳ אדר א׳)</span>
+            </div>
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                  ביום פטירה (יארצייט) החל בל׳ בחודש כשהחודש חסר (בן 29 יום):
+                </label>
+                <select
+                  value={milestones.yahrzeitDay30Rule || 'day29'}
+                  onChange={(e) =>
+                    setMilestones((m) => ({
+                      ...m,
+                      yahrzeitDay30Rule: e.target.value as YahrzeitDay30Rule,
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                >
+                  {Object.entries(YAHRZEIT_DAY30_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                  בימי הולדת, נישואין וכללי כשהחודש חסר:
+                </label>
+                <select
+                  value={milestones.generalDay30Rule || 'rosh_chodesh'}
+                  onChange={(e) =>
+                    setMilestones((m) => ({
+                      ...m,
+                      generalDay30Rule: e.target.value as GeneralDay30Rule,
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                >
+                  {Object.entries(GENERAL_DAY30_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
           <div className="pt-1 space-y-2.5">
             <div className="text-xs font-medium text-stone-700 dark:text-purple-200">
               הפעלת ציוני דרך אוטומטיים:
@@ -367,22 +491,47 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                 </span>
               </span>
             </label>
-            <label className="flex items-start gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer pt-2 border-t border-amber-800/15 dark:border-amber-400/15">
-              <input
-                type="checkbox"
-                checked={milestones.yahrzeit11Months !== false}
-                onChange={(e) =>
-                  setMilestones((m) => ({ ...m, yahrzeit11Months: e.target.checked }))
-                }
-                className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40"
-              />
-              <span>
-                <span>סיום י״א חודש ליום פטירה (בשנה הראשונה)</span>
-                <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5 leading-relaxed">
-                  ליום פטירה שטרם חלפו ממנו 11 חודשים עבריים יתווסף אוטומטית ציון דרך לסיום אמירת קדיש.
+            <div className="pt-2 border-t border-amber-800/15 dark:border-amber-400/15 space-y-2">
+              <label className="flex items-start gap-2.5 text-sm text-stone-700 dark:text-purple-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={milestones.yahrzeit11Months !== false}
+                  onChange={(e) =>
+                    setMilestones((m) => ({ ...m, yahrzeit11Months: e.target.checked }))
+                  }
+                  className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40"
+                />
+                <span>
+                  <span>סיום י״א חודש ליום פטירה (בשנה הראשונה)</span>
+                  <span className="block text-[11px] text-stone-500 dark:text-purple-200/70 mt-0.5 leading-relaxed">
+                    ליום פטירה שטרם חלפו ממנו 11 חודשים עבריים יתווסף אוטומטית ציון דרך לסיום אמירת קדיש.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              {milestones.yahrzeit11Months !== false && (
+                <div className="pr-6">
+                  <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
+                    מועד ציון סיום י״א חודש:
+                  </label>
+                  <select
+                    value={milestones.yahrzeit11MonthTiming || 'exact'}
+                    onChange={(e) =>
+                      setMilestones((m) => ({
+                        ...m,
+                        yahrzeit11MonthTiming: e.target.value as Yahrzeit11MonthTiming,
+                      }))
+                    }
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
+                  >
+                    {Object.entries(YAHRZEIT_11M_TIMING_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-amber-800/15 dark:border-amber-400/15">

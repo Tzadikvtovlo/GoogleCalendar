@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, Check, Clock, Copy, Download, Mail, MessageSquare, Phone, PlusCircle, Printer, Search } from 'lucide-react';
+import { Bell, CalendarDays, Check, Clock, Copy, Download, List, Mail, MessageSquare, Phone, PlusCircle, Printer, Search } from 'lucide-react';
 import {
   ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
@@ -16,6 +16,7 @@ import {
   formatTimeRange,
 } from '../lib/hebrewEngine';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
+import { HebrewMonthCalendar } from './HebrewMonthCalendar';
 
 interface TimelineDisplayPageProps {
   list: EventListDoc;
@@ -49,6 +50,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
   isSharedView = false,
   onOpenSubmissionModal,
 }) => {
+  const [displayMode, setDisplayMode] = useState<'timeline' | 'calendar'>('timeline');
   const [rangeFilter, setRangeFilter] = useState<'30d' | '365d' | 'all'>('365d');
   const [typeFilter, setTypeFilter] = useState<'all' | EventType>('all');
   const [search, setSearch] = useState('');
@@ -203,9 +205,37 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
           </div>
         </div>
 
-        {/* Filters */}
+        {/* View Mode & Filters */}
         <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1 p-1 bg-[#f1e9d8]/85 dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/15 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setDisplayMode('timeline')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  displayMode === 'timeline'
+                    ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 shadow-xs font-semibold'
+                    : 'text-stone-700 dark:text-purple-200/80'
+                }`}
+              >
+                <List size={14} />
+                <span>ציר זמן</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDisplayMode('calendar')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  displayMode === 'calendar'
+                    ? 'bg-purple-950 text-amber-100 dark:bg-amber-400 dark:text-purple-950 shadow-xs font-semibold'
+                    : 'text-stone-700 dark:text-purple-200/80'
+                }`}
+              >
+                <CalendarDays size={14} />
+                <span>לוח חודשי עברי</span>
+              </button>
+            </div>
+
+            {displayMode === 'timeline' && (
             <div className="flex items-center gap-1 p-1 bg-[#f1e9d8]/85 dark:bg-[#140a24] border border-amber-800/20 dark:border-amber-400/15 rounded-lg">
               {(
                 [
@@ -228,6 +258,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
                 </button>
               ))}
             </div>
+            )}
 
             <select
               value={typeFilter}
@@ -243,6 +274,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
             </select>
           </div>
 
+          {displayMode === 'timeline' && (
           <div className="relative w-full md:w-64">
             <Search
               size={15}
@@ -256,6 +288,7 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
               className="w-full pr-9 pl-3 py-1.5 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fcf8ef] dark:bg-[#110820] text-stone-900 dark:text-amber-50"
             />
           </div>
+          )}
         </div>
 
         {/* Monthly 30-day Digest Strip */}
@@ -290,8 +323,15 @@ export const TimelineDisplayPage: React.FC<TimelineDisplayPageProps> = ({
         </div>
       </div>
 
-      {/* Grouped Timeline */}
-      {groupedByMonth.length === 0 ? (
+      {displayMode === 'calendar' ? (
+        <HebrewMonthCalendar
+          list={list}
+          events={events}
+          contacts={contacts}
+          typeFilter={typeFilter}
+          isSharedView={isSharedView}
+        />
+      ) : groupedByMonth.length === 0 ? (
         <div className="surface-card rounded-2xl p-10 text-center text-sm text-stone-600 dark:text-purple-200/75">
           אין אירועים בטווח הזמן או בסינון שנבחרו.
         </div>

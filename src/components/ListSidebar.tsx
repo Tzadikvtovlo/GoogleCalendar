@@ -10,9 +10,11 @@ import {
   Share2,
   Sun,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { EventListDoc } from '../types/calendar';
+import type { AppView } from './Header';
 
 interface ListSidebarProps {
   lists: EventListDoc[];
@@ -24,6 +26,9 @@ interface ListSidebarProps {
   onDownloadIcs: () => void;
   onExportExcel: () => void;
   onOpenShareModal: () => void;
+  activeView?: AppView;
+  onOpenContacts?: () => void;
+  contactsCount?: number;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   user: User | null;
@@ -41,6 +46,9 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
   onDownloadIcs,
   onExportExcel,
   onOpenShareModal,
+  activeView = 'events',
+  onOpenContacts,
+  contactsCount = 0,
   theme,
   onToggleTheme,
   user,
@@ -166,7 +174,38 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
           <h3 className="text-xs font-semibold text-stone-600 dark:text-amber-300/80 pb-1">
             כלי הרשימה וייצוא
           </h3>
-
+          {onOpenContacts && (
+            <button
+              type="button"
+              onClick={onOpenContacts}
+              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-sm rounded-lg transition-colors cursor-pointer ${
+                activeView === 'contacts'
+                  ? 'bg-purple-950 text-amber-100 dark:bg-[#2e1554] dark:text-amber-200 font-medium'
+                  : 'text-stone-800 dark:text-purple-100 hover:bg-amber-50/80 dark:hover:bg-purple-900/30'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Users
+                  size={16}
+                  className={
+                    activeView === 'contacts'
+                      ? 'text-amber-300 shrink-0'
+                      : 'text-purple-900 dark:text-amber-300 shrink-0'
+                  }
+                />
+                <span>ספר אנשי קשר</span>
+              </span>
+              <span
+                className={`px-1.5 py-0.5 text-[11px] font-mono-num rounded-full ${
+                  activeView === 'contacts'
+                    ? 'bg-amber-400/20 text-amber-200'
+                    : 'bg-purple-100 dark:bg-purple-900/40 text-purple-900 dark:text-amber-200'
+                }`}
+              >
+                {contactsCount}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenListSettings}
@@ -175,7 +214,6 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
             <Settings2 size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
             <span>הגדרות רשימה ותזכורות</span>
           </button>
-
           <button
             type="button"
             onClick={onOpenShareModal}
@@ -184,7 +222,6 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
             <Share2 size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
             <span>קישור לדף תצוגה ייעודי</span>
           </button>
-
           <button
             type="button"
             onClick={onExportExcel}
@@ -193,7 +230,6 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
             <FileSpreadsheet size={16} className="text-purple-900 dark:text-amber-300 shrink-0" />
             <span>ייצוא לאקסל (XLSX)</span>
           </button>
-
           <button
             type="button"
             onClick={onDownloadIcs}
