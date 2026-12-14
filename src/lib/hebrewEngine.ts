@@ -1,5 +1,5 @@
 import { HDate, Locale, gematriya, gematriyaStrToNum, isLeapYear, months } from '@hebcal/hdate';
-import { Sedra } from '@hebcal/core';
+import { flags, HebrewCalendar, Sedra } from '@hebcal/core';
 import {
   AdarPreference,
   ComputedOccurrence,
@@ -11,10 +11,12 @@ import {
   EventType,
   Gender,
   HebrewEventDoc,
+  MilestoneSettings,
   MilestoneType,
   OccurrenceReminderInfo,
   ReminderSettings,
   TemplatePair,
+  Yahrzeit11MonthTiming,
 } from '../types/calendar';
 
 const CUSTOM_MARKER_PREFIX = '[[CUSTOM:';
@@ -166,7 +168,8 @@ export function stepHebrewMonth(
 export function compute11MonthYahrzeitDate(
   hebDay: number,
   hebMonth: number,
-  hebYear: number
+  hebYear: number,
+  timing: Yahrzeit11MonthTiming = 'exact'
 ): { day: number; month: number; year: number } | null {
   if (!hebYear || hebYear <= 0) return null;
   let curMonth = hebMonth;
@@ -178,6 +181,14 @@ export function compute11MonthYahrzeitDate(
   }
   const maxDays = getDaysInHebrewMonthSafe(curMonth, curYear);
   const safeDay = Math.min(Math.max(1, hebDay), maxDays);
+  if (timing === 'day_before') {
+    const prevHd = new HDate(safeDay, curMonth, curYear).prev();
+    return {
+      day: prevHd.getDate(),
+      month: prevHd.getMonth(),
+      year: prevHd.getFullYear(),
+    };
+  }
   return { day: safeDay, month: curMonth, year: curYear };
 }
 
@@ -325,10 +336,12 @@ export function isShabbatOrSpecifiedChag(date: Date): {
 export function computeReminderForDate(
   eventDate: Date,
   settings?: ReminderSettings,
-  startTime?: string
+  startTime?: string,
+  eventType?: EventType
 ): OccurrenceReminderInfo | null {
   const cfg = settings || DEFAULT_REMINDER_SETTINGS;
-  if (!cfg.enabled || cfg.preset === 'none') return null;
+  const effectivePreset = (eventType && cfg.perTypePresets?.[eventType]) || cfg.preset;
+  if (!cfg.enabled || effectivePreset === 'none') return null;
 
   const eventMidnight = new Date(
     eventDate.getFullYear(),
@@ -359,7 +372,7 @@ export function computeReminderForDate(
 
   let daysBefore = 1;
   let hour = 20;
-  switch (cfg.preset) {
+  switch (effectivePreset) {
     case 'same_day_midnight':
       daysBefore = 0;
       hour = 0;
@@ -490,23 +503,36 @@ function resolveDayAndMonth(
   origDay: number,
   targetMonth: number,
   targetYear: number,
-  eventType: EventType
+  eventType: EventType,
+  options?: { milestones?: MilestoneSettings; origHebYear?: number }
 ): { day: number; month: number } {
   const maxDays = getDaysInHebrewMonthSafe(targetMonth, targetYear);
   if (origDay <= maxDays) {
     return { day: origDay, month: targetMonth };
   }
-
-  if (eventType === 'yahrzeit') {
-    return { day: maxDays, month: targetMonth };
-  }
-
   const nextMonthMap: Record<number, number> = {
     [months.CHESHVAN]: months.KISLEV,
     [months.KISLEV]: months.TEVET,
     [months.ADAR_I]: isLeapYear(targetYear) ? months.ADAR_II : months.NISAN,
   };
   const nextMonth = nextMonthMap[targetMonth] || targetMonth;
+  if (eventType === 'yahrzeit') {
+    const rule = options?.milestones?.yahrzeitDay30Rule || 'day29';
+    if (rule === 'rosh_chodesh') {
+      return { day: 1, month: nextMonth };
+    }
+    if (rule === 'first_year_rosh_chodesh') {
+      const origYear = options?.origHebYear || 0;
+      if (origYear > 0 && targetYear === origYear + 1) {
+        return { day: 1, month: nextMonth };
+      }
+    }
+    return { day: maxDays, month: targetMonth };
+  }
+  const genRule = options?.milestones?.generalDay30Rule || 'rosh_chodesh';
+  if (genRule === 'day29') {
+    return { day: maxDays, month: targetMonth };
+  }
   return { day: 1, month: nextMonth };
 }
 
@@ -788,7 +814,8 @@ function buildOccurrenceRecord(params: {
   const reminderInfo = computeReminderForDate(
     greg,
     list.reminderSettings,
-    isTimed ? cleanStartTime : undefined
+    isTimed ? cleanStartTime : undefined,
+    event.eventType
   );
 
   return {
@@ -882,7 +909,12 @@ export function computeOccurrencesForEvent(
     event.hebYear > 0 &&
     list.milestones?.yahrzeit11Months !== false;
   if (allow11Months) {
-    const m11 = compute11MonthYahrzeitDate(event.hebDay, event.hebMonth, event.hebYear);
+    const m11 = compute11MonthYahrzeitDate(
+      event.hebDay,
+      event.hebMonth,
+      event.hebYear,
+      list.milestones?.yahrzeit11MonthTiming || 'exact'
+    );
     if (m11) {
       const hd11 = new HDate(m11.day, m11.month, m11.year);
       const greg11 = hd11.greg();
@@ -929,7 +961,8 @@ export function computeOccurrencesForEvent(
         event.hebDay,
         rawMonth,
         targetYear,
-        event.eventType
+        event.eventType,
+        { milestones: list.milestones, origHebYear: event.hebYear }
       );
       const rawAge = event.hebYear > 0 ? targetYear - event.hebYear : null;
       const age = rawAge !== null && rawAge > 0 ? rawAge : null;
@@ -1298,4 +1331,335 @@ export function buildMonthlyDigestText(
     subject,
     body: `סיכום מועדים עבריים — ${listName} (${upcoming.length} אירועים ב-${daysWindow} הימים הקרובים):\n\n${lines.join('\n')}`,
   };
+}
+
+
+// ---------- Hebrew Monthly Calendar Grid Helper ----------
+
+export interface HebrewCalendarDayCell {
+  hebDay: number;
+  hebDayGematriya: string;
+  gregDate: Date;
+  gregIso: string;
+  gregFormatted: string;
+  weekday: number;
+  parasha: string | null;
+  holidayLabels: string[];
+  isChag: boolean;
+  isRoshChodesh: boolean;
+  isToday: boolean;
+}
+
+export interface HebrewMonthCalendarData {
+  hebYear: number;
+  hebMonth: number;
+  monthName: string;
+  yearGematriya: string;
+  monthTitle: string;
+  daysInMonth: number;
+  firstWeekday: number;
+  cells: HebrewCalendarDayCell[];
+  prevMonth: { month: number; year: number };
+  nextMonth: { month: number; year: number };
+}
+
+export function stepHebrewMonthBackward(
+  hebMonth: number,
+  hebYear: number
+): { month: number; year: number } {
+  if (hebMonth === months.TISHREI) {
+    return { month: months.ELUL, year: hebYear - 1 };
+  }
+  if (hebMonth === months.NISAN) {
+    return {
+      month: isLeapYear(hebYear) ? months.ADAR_II : months.ADAR_I,
+      year: hebYear,
+    };
+  }
+  if (hebMonth === months.ADAR_II) {
+    return { month: months.ADAR_I, year: hebYear };
+  }
+  return { month: hebMonth - 1, year: hebYear };
+}
+
+export function getHebrewMonthCalendarData(
+  hebYear: number,
+  hebMonth: number
+): HebrewMonthCalendarData {
+  let safeMonth = hebMonth;
+  if (safeMonth === months.ADAR_II && !isLeapYear(hebYear)) {
+    safeMonth = months.ADAR_I;
+  }
+  const daysInMonth = getDaysInHebrewMonthSafe(safeMonth, hebYear);
+  const firstHd = new HDate(1, safeMonth, hebYear);
+  const firstGreg = firstHd.greg();
+  const firstWeekday = firstGreg.getDay();
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayIso = toIsoDateString(today);
+
+  const calEvents = HebrewCalendar.calendar({
+    year: hebYear,
+    month: safeMonth,
+    isHebrewYear: true,
+    il: true,
+    sedrot: true,
+  });
+
+  const byDay = new Map<number, { parasha: string | null; holidayLabels: string[]; isChag: boolean; isRoshChodesh: boolean }>();
+  for (const ce of calEvents) {
+    const mask = ce.getFlags();
+    if (
+      mask &
+      (flags.LIGHT_CANDLES |
+        flags.LIGHT_CANDLES_TZEIS |
+        flags.YOM_TOV_ENDS |
+        flags.OMER_COUNT |
+        flags.SHABBAT_MEVARCHIM |
+        flags.MOLAD |
+        flags.DAILY_LEARNING |
+        flags.DAF_YOMI |
+        flags.MISHNA_YOMI |
+        flags.YERUSHALMI_YOMI |
+        flags.NACH_YOMI |
+        flags.KIDDUSH_LEVANA)
+    ) {
+      continue;
+    }
+    const ceDate = ce.getDate();
+    if (ceDate.getMonth() !== safeMonth || ceDate.getFullYear() !== hebYear) continue;
+    const day = ceDate.getDate();
+    const text = ce.render('he').replace(/[\u0591-\u05C7]/g, '').trim();
+    if (!text) continue;
+    let entry = byDay.get(day);
+    if (!entry) {
+      entry = { parasha: null, holidayLabels: [], isChag: false, isRoshChodesh: false };
+      byDay.set(day, entry);
+    }
+    if (mask & flags.PARSHA_HASHAVUA) {
+      entry.parasha = text;
+    } else {
+      if (mask & flags.CHAG) entry.isChag = true;
+      if (mask & flags.ROSH_CHODESH) entry.isRoshChodesh = true;
+      if (!entry.holidayLabels.includes(text)) {
+        entry.holidayLabels.push(text);
+      }
+    }
+  }
+
+  const cells: HebrewCalendarDayCell[] = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const hd = new HDate(d, safeMonth, hebYear);
+    const gregDate = hd.greg();
+    gregDate.setHours(0, 0, 0, 0);
+    const gregIso = toIsoDateString(gregDate);
+    const info = byDay.get(d);
+    cells.push({
+      hebDay: d,
+      hebDayGematriya: gematriya(d),
+      gregDate,
+      gregIso,
+      gregFormatted: `${String(gregDate.getDate()).padStart(2, '0')}/${String(gregDate.getMonth() + 1).padStart(2, '0')}`,
+      weekday: gregDate.getDay(),
+      parasha: info?.parasha || null,
+      holidayLabels: info?.holidayLabels || [],
+      isChag: Boolean(info?.isChag),
+      isRoshChodesh: Boolean(info?.isRoshChodesh),
+      isToday: gregIso === todayIso,
+    });
+  }
+
+  const monthName = getHebrewMonthName(safeMonth, hebYear);
+  const yearGematriya = gematriya(hebYear);
+  return {
+    hebYear,
+    hebMonth: safeMonth,
+    monthName,
+    yearGematriya,
+    monthTitle: `${monthName} ${yearGematriya}`,
+    daysInMonth,
+    firstWeekday,
+    cells,
+    prevMonth: stepHebrewMonthBackward(safeMonth, hebYear),
+    nextMonth: stepHebrewMonth(safeMonth, hebYear),
+  };
+}
+
+// ---------- Duplicate Detection Helpers (Events & Contacts) ----------
+
+export interface DuplicateEventGroup {
+  id: string;
+  reason: string;
+  events: HebrewEventDoc[];
+  suggestedKeepId: string;
+}
+
+export interface DuplicateContactGroup {
+  id: string;
+  reason: string;
+  contacts: ContactDoc[];
+  suggestedKeepId: string;
+}
+
+function normalizeNameForDup(first: string, last: string): string {
+  return `${first || ''} ${last || ''}`
+    .trim()
+    .toLowerCase()
+    .replace(/[\u0591-\u05C7״׳"'\`\-.,]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function scoreEventRichness(ev: HebrewEventDoc): number {
+  let score = 0;
+  if (ev.hebYear > 0) score += 4;
+  if (ev.gregYear > 0) score += 2;
+  if (ev.email?.trim()) score += 3;
+  if (ev.phone?.trim()) score += 3;
+  if (ev.contactId) score += 2;
+  if (ev.notes?.trim()) score += 1;
+  if (ev.startTime?.trim()) score += 1;
+  return score;
+}
+
+export function findDuplicateEventGroups(events: HebrewEventDoc[]): DuplicateEventGroup[] {
+  const usedIds = new Set<string>();
+  const groups: DuplicateEventGroup[] = [];
+
+  const exactMap = new Map<string, HebrewEventDoc[]>();
+  for (const ev of events) {
+    const norm = normalizeNameForDup(ev.firstName, ev.lastName);
+    if (!norm) continue;
+    const key = `${norm}::${ev.eventType}::${ev.hebMonth}::${ev.hebDay}`;
+    const arr = exactMap.get(key) || [];
+    arr.push(ev);
+    exactMap.set(key, arr);
+  }
+  for (const [key, list] of exactMap.entries()) {
+    if (list.length > 1) {
+      const sorted = [...list].sort((a, b) => scoreEventRichness(b) - scoreEventRichness(a));
+      groups.push({
+        id: `exact_${key}`,
+        reason: 'שם, סוג ותאריך עברי זהים',
+        events: sorted,
+        suggestedKeepId: sorted[0].id,
+      });
+      for (const e of sorted) usedIds.add(e.id);
+    }
+  }
+
+  const nameMap = new Map<string, HebrewEventDoc[]>();
+  for (const ev of events) {
+    if (usedIds.has(ev.id)) continue;
+    const norm = normalizeNameForDup(ev.firstName, ev.lastName);
+    if (!norm) continue;
+    const key = `${norm}::${ev.eventType}`;
+    const arr = nameMap.get(key) || [];
+    arr.push(ev);
+    nameMap.set(key, arr);
+  }
+  for (const [key, list] of nameMap.entries()) {
+    if (list.length > 1) {
+      const sorted = [...list].sort((a, b) => scoreEventRichness(b) - scoreEventRichness(a));
+      groups.push({
+        id: `name_${key}`,
+        reason: 'אותו שם וסוג אירוע (תאריך שונה — ייתכן הפרש שקיעה/הקלדה)',
+        events: sorted,
+        suggestedKeepId: sorted[0].id,
+      });
+    }
+  }
+
+  return groups;
+}
+
+function normalizePhoneDigits(phone: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return '';
+  return digits.length > 9 ? digits.slice(-9) : digits;
+}
+
+function scoreContactRichness(c: ContactDoc): number {
+  let score = 0;
+  if (c.email?.trim()) score += 4;
+  if (c.phone?.trim()) score += 4;
+  if (c.googleResourceName) score += 3;
+  if (c.tags?.length) score += 2;
+  if (c.notes?.trim()) score += 1;
+  return score;
+}
+
+export function findDuplicateContactGroups(contacts: ContactDoc[]): DuplicateContactGroup[] {
+  const n = contacts.length;
+  if (n < 2) return [];
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const reasons = new Map<number, Set<string>>();
+
+  const find = (x: number): number => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
+  };
+  const unite = (a: number, b: number, reason: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+    const root = find(ra);
+    if (!reasons.has(root)) reasons.set(root, new Set());
+    reasons.get(root).add(reason);
+  };
+
+  const emailIdx = new Map<string, number>();
+  const phoneIdx = new Map<string, number>();
+  const nameIdx = new Map<string, number>();
+
+  for (let i = 0; i < n; i++) {
+    const c = contacts[i];
+    const em = (c.email || '').trim().toLowerCase();
+    if (em) {
+      if (emailIdx.has(em)) unite(emailIdx.get(em), i, 'אימייל זהה');
+      else emailIdx.set(em, i);
+    }
+    const ph = normalizePhoneDigits(c.phone || '');
+    if (ph) {
+      if (phoneIdx.has(ph)) unite(phoneIdx.get(ph), i, 'טלפון זהה');
+      else phoneIdx.set(ph, i);
+    }
+    const nm = normalizeNameForDup(c.firstName, c.lastName);
+    if (nm) {
+      if (nameIdx.has(nm)) unite(nameIdx.get(nm), i, 'שם זהה');
+      else nameIdx.set(nm, i);
+    }
+  }
+
+  const buckets = new Map<number, ContactDoc[]>();
+  const bucketReasons = new Map<number, Set<string>>();
+  for (let i = 0; i < n; i++) {
+    const root = find(i);
+    const arr = buckets.get(root) || [];
+    arr.push(contacts[i]);
+    buckets.set(root, arr);
+    const r = reasons.get(i);
+    if (r) {
+      if (!bucketReasons.has(root)) bucketReasons.set(root, new Set());
+      for (const item of r) bucketReasons.get(root).add(item);
+    }
+  }
+
+  const result: DuplicateContactGroup[] = [];
+  for (const [root, list] of buckets.entries()) {
+    if (list.length > 1) {
+      const sorted = [...list].sort((a, b) => scoreContactRichness(b) - scoreContactRichness(a));
+      const rList = Array.from(bucketReasons.get(root) || ['רשומות תואמות']);
+      result.push({
+        id: `cdup_${sorted[0].id}`,
+        reason: rList.join(' · '),
+        contacts: sorted,
+        suggestedKeepId: sorted[0].id,
+      });
+    }
+  }
+  return result;
 }

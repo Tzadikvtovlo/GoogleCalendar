@@ -375,15 +375,50 @@ async function refreshListEvents(listId: string, uid: string): Promise<void> {
   }
 }
 
+function sanitizeMilestones(m?: MilestoneSettings): MilestoneSettings {
+  const src = m || ({} as MilestoneSettings);
+  const y30 =
+    src.yahrzeitDay30Rule === 'rosh_chodesh' ||
+    src.yahrzeitDay30Rule === 'first_year_rosh_chodesh'
+      ? src.yahrzeitDay30Rule
+      : 'day29';
+  const g30 = src.generalDay30Rule === 'day29' ? 'day29' : 'rosh_chodesh';
+  const y11 = src.yahrzeit11MonthTiming === 'day_before' ? 'day_before' : 'exact';
+  return {
+    chalakah: src.chalakah !== false,
+    batMitzvah: src.batMitzvah !== false,
+    barMitzvah: src.barMitzvah !== false,
+    yahrzeit11Months: src.yahrzeit11Months !== false,
+    yahrzeit11MonthTiming: y11,
+    roundYears: src.roundYears !== false,
+    yahrzeitDay30Rule: y30,
+    generalDay30Rule: g30,
+  };
+}
+
 function sanitizeReminderSettings(r?: ReminderSettings): ReminderSettings {
   const src = r || DEFAULT_REMINDER_SETTINGS;
-  return {
+  const out: ReminderSettings = {
     enabled: Boolean(src.enabled),
     preset: src.preset || 'evening_before_20',
     advanceBeforeShabbatChag: src.advanceBeforeShabbatChag !== false,
     erevShabbatChagHour: Math.max(8, Math.min(16, Math.floor(Number(src.erevShabbatChagHour) || 13))),
     browserDigestEnabled: Boolean(src.browserDigestEnabled),
   };
+  if (src.perTypePresets && typeof src.perTypePresets === 'object') {
+    const allowedTypes = ['birthday', 'anniversary', 'yahrzeit', 'unspecified'];
+    const cleanedPerType = {};
+    for (const t of allowedTypes) {
+      const val = src.perTypePresets[t];
+      if (val && typeof val === 'string') {
+        cleanedPerType[t] = val;
+      }
+    }
+    if (Object.keys(cleanedPerType).length > 0) {
+      out.perTypePresets = cleanedPerType;
+    }
+  }
+  return out;
 }
 
 function sanitizeTemplates(t: EventTemplates): EventTemplates {
@@ -513,14 +548,7 @@ export async function createEventList(
       description: (input.description || '').trim().slice(0, 500),
       yearsAhead: Math.max(1, Math.min(30, Math.floor(input.yearsAhead || 10))),
       defaultAdarPreference: input.defaultAdarPreference || 'adar_b',
-      milestones: {
-        chalakah: true,
-        batMitzvah: true,
-        barMitzvah: true,
-        yahrzeit11Months: true,
-        roundYears: true,
-        ...(input.milestones || {}),
-      },
+      milestones: sanitizeMilestones(input.milestones),
       templates: sanitizeTemplates(input.templates || DEFAULT_TEMPLATES),
       reminderSettings: sanitizeReminderSettings(input.reminderSettings),
       googleCalendarId: '',
@@ -562,13 +590,7 @@ export async function updateListSettings(
           description: updates.description.trim().slice(0, 500),
           yearsAhead: Math.max(1, Math.min(30, Math.floor(updates.yearsAhead || 10))),
           defaultAdarPreference: updates.defaultAdarPreference,
-          milestones: {
-            chalakah: Boolean(updates.milestones.chalakah),
-            batMitzvah: Boolean(updates.milestones.batMitzvah),
-            barMitzvah: Boolean(updates.milestones.barMitzvah),
-            yahrzeit11Months: updates.milestones.yahrzeit11Months !== false,
-            roundYears: updates.milestones.roundYears !== false,
-          },
+          milestones: sanitizeMilestones(updates.milestones),
           templates: sanitizeTemplates(updates.templates),
           ...(updates.reminderSettings
             ? { reminderSettings: sanitizeReminderSettings(updates.reminderSettings) }
@@ -921,7 +943,7 @@ export async function syncSharedListSnapshot(
             description: list.description.slice(0, 500),
             yearsAhead: list.yearsAhead,
             defaultAdarPreference: list.defaultAdarPreference,
-            milestones: list.milestones,
+            milestones: sanitizeMilestones(list.milestones),
             templates: sanitizeTemplates(list.templates),
             active: enableShare,
             allowSubmissions: effectiveAllowSubmissions,
@@ -937,7 +959,7 @@ export async function syncSharedListSnapshot(
             description: list.description.slice(0, 500),
             yearsAhead: list.yearsAhead,
             defaultAdarPreference: list.defaultAdarPreference,
-            milestones: list.milestones,
+            milestones: sanitizeMilestones(list.milestones),
             templates: sanitizeTemplates(list.templates),
             active: enableShare,
             allowSubmissions: effectiveAllowSubmissions,

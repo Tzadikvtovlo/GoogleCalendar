@@ -141,7 +141,7 @@ export function generateIcsContent(
     if (settings) {
       const remInfo =
         occ.reminderInfo ||
-        computeReminderForDate(startDate, settings, isTimed ? occ.startTime : undefined);
+        computeReminderForDate(startDate, settings, isTimed ? occ.startTime : undefined, occ.event.eventType);
       const mins = remInfo ? remInfo.minutesBeforeStart : 0;
       lines.push('BEGIN:VALARM');
       lines.push('ACTION:DISPLAY');

@@ -81,13 +81,15 @@ function getReminderMinutesForOccurrence(
   reminderSettings?: ReminderSettings
 ): number | null {
   const cfg = reminderSettings || DEFAULT_REMINDER_SETTINGS;
-  if (!cfg.enabled || cfg.preset === 'none') return null;
+  const effectivePreset = (occ.event.eventType && cfg.perTypePresets?.[occ.event.eventType]) || cfg.preset;
+  if (!cfg.enabled || effectivePreset === 'none') return null;
   const info =
     occ.reminderInfo ||
     computeReminderForDate(
       occ.gregorianDate,
       cfg,
-      occ.isTimed && isValidTimeHHMM(occ.startTime) ? occ.startTime : undefined
+      occ.isTimed && isValidTimeHHMM(occ.startTime) ? occ.startTime : undefined,
+      occ.event.eventType
     );
   return info ? info.minutesBeforeStart : null;
 }
