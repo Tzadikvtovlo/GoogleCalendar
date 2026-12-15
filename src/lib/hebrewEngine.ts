@@ -108,7 +108,8 @@ export function encodeEventNotes(
     if (d) payload.d = d;
     if (gids.length === 1) payload.g = gids[0];
     else if (gids.length > 1) payload.gs = gids;
-    return `${CUSTOM_MARKER_PREFIX}${JSON.stringify(payload)}${CUSTOM_MARKER_SUFFIX}`;
+    const safeJson = JSON.stringify(payload).replace(/\]\]/g, '\\u005d\\u005d');
+    return `${CUSTOM_MARKER_PREFIX}${safeJson}${CUSTOM_MARKER_SUFFIX}`;
   };
 
   let fittedGs = [...gs];
@@ -262,6 +263,18 @@ export function getCurrentHebrewYear(): number {
   return new HDate(new Date()).getFullYear();
 }
 
+export function daysInGregorianMonth(month: number, year: number = 0): number {
+  const safeMonth = Math.max(1, Math.min(12, Math.floor(month || 1)));
+  // When year is unknown (0), use leap year 2024 so Feb 29 remains valid
+  const safeYear = year > 0 ? Math.floor(year) : 2024;
+  return new Date(safeYear, safeMonth, 0).getDate();
+}
+
+export function clampGregorianDay(day: number, month: number, year: number = 0): number {
+  const maxDay = daysInGregorianMonth(month, year);
+  return Math.max(1, Math.min(maxDay, Math.floor(day || 1)));
+}
+
 export function convertGregorianToHebrew(
   year: number,
   month: number,
@@ -270,7 +283,8 @@ export function convertGregorianToHebrew(
 ): { hebDay: number; hebMonth: number; hebYear: number; hasYear: boolean } {
   const hasYear = year > 0;
   const safeYear = hasYear ? year : new Date().getFullYear();
-  const dateObj = new Date(safeYear, month - 1, day, 12, 0, 0);
+  const clampedDay = clampGregorianDay(day, month, hasYear ? year : 0);
+  const dateObj = new Date(safeYear, month - 1, clampedDay, 12, 0, 0);
   if (afterSunset) {
     dateObj.setDate(dateObj.getDate() + 1);
   }
@@ -290,7 +304,7 @@ export function formatGregorianDate(date: Date): string {
   return `${d}/${m}/${y}`;
 }
 
-export function toIsoDateString(date: Date): string {
+export function toIsoDateString(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
@@ -1248,16 +1262,28 @@ export function buildGreetingMessage(occ: ComputedOccurrence): {
   const fullName = [occ.event.firstName, occ.event.lastName].filter(Boolean).join(' ').trim();
   const parashaPart = occ.parasha ? ` (פרשת ${occ.parasha})` : '';
   if (occ.event.eventType === 'yahrzeit') {
+    const soulBlessing =
+      occ.event.gender === 'female'
+        ? 'תהא נשמתה צרורה בצרור החיים.'
+        : occ.event.gender === 'male'
+        ? 'תהא נשמתו צרורה בצרור החיים.'
+        : 'תהא נשמתם צרורה בצרור החיים.';
+    const memoryBlessing =
+      occ.event.gender === 'female'
+        ? 'יהי זכרה ברוך.'
+        : occ.event.gender === 'male'
+        ? 'יהי זכרו ברוך.'
+        : 'יהי זכרם ברוך.';
     if (occ.milestone === 'yahrzeit11Months') {
       return {
         subject: `סיום י״א חודש — ${fullName}`,
-        body: `תנחומים וזיכרון מכבד לציון סיום י״א החודש מפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}). תהא נשמתו צרורה בצרור החיים.`,
+        body: `תנחומים וזיכרון מכבד לציון סיום י״א החודש מפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}). ${soulBlessing}`,
       };
     }
     const yrStr = occ.age ? ` (שנה ${occ.age})` : '';
     return {
       subject: `לזכר ${fullName} — יום השנה${yrStr}`,
-      body: `ביום הזיכרון${yrStr} לפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}), שולחים חיבוק וניחומים. יהי זכרו ברוך.`,
+      body: `ביום הזיכרון${yrStr} לפטירת ${fullName}, החל ב${occ.hebrewDateFormatted}${parashaPart} (${occ.gregorianFormatted}), שולחים חיבוק וניחומים. ${memoryBlessing}`,
     };
   }
   if (occ.event.eventType === 'anniversary') {

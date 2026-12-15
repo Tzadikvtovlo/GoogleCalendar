@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   ADAR_PREFERENCE_LABELS,
   EVENT_TYPE_LABELS,
@@ -16,11 +15,12 @@ import {
   resolveEventContact,
 } from './hebrewEngine';
 
-export function exportEventsToExcel(
+export async function exportEventsToExcel(
   list: EventListDoc,
   events: HebrewEventDoc[],
   contacts?: import('../types/calendar').ContactDoc[]
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const rows = events.map((ev) => {
     const nextOcc = getNextOccurrenceForEvent(ev, list, contacts);
     const decoded = decodeEventNotes(ev.notes);
