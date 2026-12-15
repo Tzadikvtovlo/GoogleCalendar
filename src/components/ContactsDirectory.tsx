@@ -27,6 +27,8 @@ import { authorizeContactsToken } from '../lib/firebase';
 import { ContactPayloadInput } from '../lib/firestoreService';
 import { convertGregorianToHebrew, findDuplicateContactGroups } from '../lib/hebrewEngine';
 import { DuplicatesModal } from './DuplicatesModal';
+import { ConfirmDialog } from './ConfirmDialog';
+import { useModalEscape } from '../lib/useModalEffects';
 import {
   GoogleContactGroup,
   GoogleImportedContact,
@@ -127,6 +129,16 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
     null
   );
   const [exportError, setExportError] = useState('');
+
+  const [contactPendingDelete, setContactPendingDelete] = useState<{
+    contact: ContactDoc;
+    linkedCount: number;
+  } | null>(null);
+  const [isDeletingContact, setIsDeletingContact] = useState(false);
+
+  useModalEscape(isFormOpen, () => setIsFormOpen(false), isSaving);
+  useModalEscape(googleImportOpen, () => setGoogleImportOpen(false), isImportingGoogle);
+  useModalEscape(googleExportOpen, () => setGoogleExportOpen(false), isExportingGoogle);
 
   // File import ref
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -795,7 +807,12 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void onDeleteContact(c.id)}
+                      onClick={() =>
+                        setContactPendingDelete({
+                          contact: c,
+                          linkedCount,
+                        })
+                      }
                       title="מחק"
                       className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                     >
@@ -815,6 +832,9 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
           role="dialog"
           aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSaving) setIsFormOpen(false);
+          }}
         >
           <div className="w-full max-w-md surface-modal rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -830,7 +850,7 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
               </button>
             </div>
             <form onSubmit={handleSaveForm} className="p-5 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1">
                     שם פרטי
@@ -935,6 +955,9 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
           role="dialog"
           aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isImportingGoogle) setGoogleImportOpen(false);
+          }}
         >
           <div className="w-full max-w-2xl surface-modal rounded-2xl overflow-hidden flex flex-col max-h-[88vh]">
             <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -1132,6 +1155,9 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
           role="dialog"
           aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isExportingGoogle) setGoogleExportOpen(false);
+          }}
         >
           <div className="w-full max-w-md surface-modal rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -1155,7 +1181,7 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
                 <label className="block text-xs font-medium text-stone-700 dark:text-purple-200">
                   אילו אנשי קשר לייצא?
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setExportScope('all')}
@@ -1254,6 +1280,38 @@ export const ContactsDirectory: React.FC<ContactsDirectoryProps> = ({
         contacts={contacts}
         onMergeContactGroup={onMergeDuplicateContact}
         onClose={() => setIsDupModalOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(contactPendingDelete)}
+        title="מחיקת איש קשר"
+        description={
+          contactPendingDelete
+            ? `האם למחוק את איש הקשר "${
+                [contactPendingDelete.contact.firstName, contactPendingDelete.contact.lastName]
+                  .filter(Boolean)
+                  .join(' ') || contactPendingDelete.contact.email || 'ללא שם'
+              }"?` +
+              (contactPendingDelete.linkedCount > 0
+                ? ` שים לב: לאיש קשר זה מקושרים ${contactPendingDelete.linkedCount} אירועים ברשימה הפעילה — הקישור יוסר מהם אוטומטית.`
+                : '')
+            : ''
+        }
+        confirmLabel="מחק איש קשר"
+        variant="danger"
+        isBusy={isDeletingContact}
+        onCancel={() => {
+          if (!isDeletingContact) setContactPendingDelete(null);
+        }}
+        onConfirm={() => {
+          if (!contactPendingDelete) return;
+          const targetId = contactPendingDelete.contact.id;
+          setIsDeletingContact(true);
+          void onDeleteContact(targetId).finally(() => {
+            setIsDeletingContact(false);
+            setContactPendingDelete(null);
+          });
+        }}
       />
     </div>
   );

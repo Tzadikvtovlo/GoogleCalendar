@@ -19,7 +19,9 @@ import {
   HEBREW_MONTHS,
   compute11MonthYahrzeitDate,
   computeOccurrencesForEvent,
+  clampGregorianDay,
   convertGregorianToHebrew,
+  daysInGregorianMonth,
   decodeEventNotes,
   encodeEventNotes,
   formatGregorianDate,
@@ -31,6 +33,7 @@ import {
   isValidTimeHHMM,
 } from '../lib/hebrewEngine';
 import { HDate } from '@hebcal/hdate';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface EventModalProps {
   open: boolean;
@@ -186,6 +189,17 @@ export const EventModal: React.FC<EventModalProps> = ({
     return !isNaN(n) && n >= 5000 && n <= 6500 ? Math.floor(n) : 0;
   }, [hebYear]);
 
+  useModalEscape(open, onClose, isSaving);
+
+  const maxGregDays = useMemo(
+    () => daysInGregorianMonth(gregMonth, parsedGregYear),
+    [gregMonth, parsedGregYear]
+  );
+
+  useEffect(() => {
+    setGregDay((prev) => clampGregorianDay(prev, gregMonth, parsedGregYear));
+  }, [gregMonth, parsedGregYear]);
+
   const beforeSunsetPreview = useMemo(() => {
     return convertGregorianToHebrew(parsedGregYear, gregMonth, gregDay, false);
   }, [parsedGregYear, gregMonth, gregDay]);
@@ -239,7 +253,8 @@ export const EventModal: React.FC<EventModalProps> = ({
     const m11 = compute11MonthYahrzeitDate(
       resolvedHeb.hebDay,
       resolvedHeb.hebMonth,
-      resolvedHeb.hebYear
+      resolvedHeb.hebYear,
+      list.milestones?.yahrzeit11MonthTiming || 'exact'
     );
     if (!m11) return null;
     const greg11 = new HDate(m11.day, m11.month, m11.year).greg();
@@ -336,15 +351,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       setError('יש להזין לפחות שם פרטי או שם משפחה.');
       return;
     }
-    const rawCombinedLen =
-      notes.trim().length +
-      (customTitle.trim() || customDescription.trim()
-        ? JSON.stringify({
-            ...(customTitle.trim() ? { t: customTitle.trim() } : {}),
-            ...(customDescription.trim() ? { d: customDescription.trim() } : {}),
-          }).length + 14
-        : 0);
-    if (rawCombinedLen > 500) {
+    if (encodedNotes.length > 500) {
       setError('השילוב של ההערות והניסוח המותאם חורג ממגבלת 500 התווים. אנא קצרו מעט.');
       return;
     }
@@ -356,6 +363,10 @@ export const EventModal: React.FC<EventModalProps> = ({
 
     const cleanStart = isTimed && isValidTimeHHMM(startTime) ? startTime.trim() : '';
     const cleanEnd = cleanStart && isValidTimeHHMM(endTime) ? endTime.trim() : '';
+    if (cleanStart && cleanEnd && cleanEnd <= cleanStart) {
+      setError('שעת הסיום חייבת להיות מאוחרת משעת ההתחלה.');
+      return;
+    }
     const safeMonthlyCount = Math.max(1, Math.min(120, Math.floor(Number(monthlyCount) || 12)));
 
     setIsSaving(true);
@@ -417,6 +428,9 @@ export const EventModal: React.FC<EventModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSaving) onClose();
+      }}
     >
       <div className="w-full max-w-2xl surface-modal rounded-2xl overflow-hidden my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -578,7 +592,7 @@ export const EventModal: React.FC<EventModalProps> = ({
 
             {sourceCalendar === 'gregorian' ? (
               <div className="space-y-3 p-4 rounded-xl surface-inset">
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                       יום
@@ -588,7 +602,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                       onChange={(e) => setGregDay(Number(e.target.value))}
                       className="w-full px-2.5 py-2 text-sm font-mono-num rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#180c2c] text-stone-900 dark:text-amber-50"
                     >
-                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                      {Array.from({ length: maxGregDays }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -680,7 +694,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-3 p-4 rounded-xl surface-inset">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl surface-inset">
                 <div>
                   <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                     יום עברי
@@ -767,7 +781,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               </div>
 
               {isTimed && (
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] text-stone-600 dark:text-purple-200/75 mb-1">
                       שעת התחלה
