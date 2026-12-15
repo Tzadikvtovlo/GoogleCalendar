@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Moon, Send, Sun, X } from 'lucide-react';
 import { months } from '@hebcal/hdate';
 import {
@@ -12,9 +12,13 @@ import {
 } from '../types/calendar';
 import {
   HEBREW_MONTHS,
+  clampGregorianDay,
   convertGregorianToHebrew,
+  daysInGregorianMonth,
   formatHebrewDate,
+  parseHebrewYearFlexible,
 } from '../lib/hebrewEngine';
+import { useModalEscape } from '../lib/useModalEffects';
 import { submitPublicEvent } from '../lib/firestoreService';
 
 interface SubmissionModalProps {
@@ -70,9 +74,19 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     return !isNaN(n) && n >= 1800 && n <= 2200 ? Math.floor(n) : 0;
   }, [gregYear]);
 
+  useModalEscape(open, onClose, isSending);
+
+  const maxGregDays = useMemo(
+    () => daysInGregorianMonth(gregMonth, parsedGregYear),
+    [gregMonth, parsedGregYear]
+  );
+
+  useEffect(() => {
+    setGregDay((prev) => clampGregorianDay(prev, gregMonth, parsedGregYear));
+  }, [gregMonth, parsedGregYear]);
+
   const parsedHebYear = useMemo(() => {
-    const n = Number(hebYear.trim());
-    return !isNaN(n) && n >= 5000 && n <= 6500 ? Math.floor(n) : 0;
+    return parseHebrewYearFlexible(hebYear);
   }, [hebYear]);
 
   const beforePreview = useMemo(
@@ -149,6 +163,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSending) onClose();
+      }}
     >
       <div className="w-full max-w-lg surface-modal rounded-2xl overflow-hidden my-6">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -219,7 +236,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1">
                   שם פרטי (בעל האירוע)
@@ -247,7 +264,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1">
                   סוג אירוע
@@ -311,13 +328,13 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
 
               {sourceCalendar === 'gregorian' ? (
                 <div className="space-y-2.5 p-3 rounded-xl surface-inset">
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <select
                       value={gregDay}
                       onChange={(e) => setGregDay(Number(e.target.value))}
                       className="px-2 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50 font-mono-num"
                     >
-                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                      {Array.from({ length: maxGregDays }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -344,7 +361,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                       className="px-2 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50 font-mono-num"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setAfterSunset(false)}
@@ -376,7 +393,7 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2 p-3 rounded-xl surface-inset">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-xl surface-inset">
                   <select
                     value={hebDay}
                     onChange={(e) => setHebDay(Number(e.target.value))}
@@ -400,10 +417,9 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
                     ))}
                   </select>
                   <input
-                    type="number"
-                    min={5000}
-                    max={6500}
-                    placeholder="שנה (כמו 5755)"
+                    type="text"
+                    maxLength={10}
+                    placeholder="שנה (5755 / תשנ״ה)"
                     value={hebYear}
                     onChange={(e) => setHebYear(e.target.value)}
                     className="px-2 py-2 text-sm rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#fffdf8] dark:bg-[#110820] text-stone-900 dark:text-amber-50 font-mono-num"

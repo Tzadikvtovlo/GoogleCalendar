@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { HDate, gematriya, isLeapYear, months } from '@hebcal/hdate';
 import {
   Bell,
@@ -8,6 +8,8 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  LayoutGrid,
+  List,
   Mail,
   MessageSquare,
   Phone,
@@ -62,6 +64,16 @@ export const HebrewMonthCalendar: React.FC<HebrewMonthCalendarProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<number>(initialHd.getMonth());
   const [selectedOcc, setSelectedOcc] = useState<ComputedOccurrence | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'grid' | 'agenda'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'agenda' : 'grid'
+  );
+
+  useEffect(() => {
+    if (!isLeapYear(selectedYear) && selectedMonth === months.ADAR_II) {
+      setSelectedMonth(months.ADAR_I);
+      setSelectedOcc(null);
+    }
+  }, [selectedYear, selectedMonth]);
 
   const calendarData = useMemo(
     () => getHebrewMonthCalendarData(selectedYear, selectedMonth),
@@ -79,7 +91,7 @@ export const HebrewMonthCalendar: React.FC<HebrewMonthCalendarProps> = ({
           ...list,
           yearsAhead: Math.max(3, list.yearsAhead || 10),
         },
-        ev.recurrenceFrequency === 'monthly' ? undefined : startLookupYear,
+        ev.recurrenceFrequency === 'monthly' && ev.hebYear > 0 ? undefined : startLookupYear,
         contacts
       );
       for (const occ of occs) {
@@ -222,10 +234,134 @@ export const HebrewMonthCalendar: React.FC<HebrewMonthCalendarProps> = ({
             >
               החודש הנוכחי
             </button>
+
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg border border-amber-800/25 dark:border-amber-400/25 bg-[#f4ebda] dark:bg-[#160b29]"
+              role="group"
+              aria-label="אופן תצוגת החודש"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                  viewMode === 'grid'
+                    ? 'royal-cta-btn shadow-xs'
+                    : 'text-stone-700 dark:text-purple-200/80'
+                }`}
+              >
+                <LayoutGrid size={13} />
+                <span>לוח חודשי</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('agenda')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                  viewMode === 'agenda'
+                    ? 'royal-cta-btn shadow-xs'
+                    : 'text-stone-700 dark:text-purple-200/80'
+                }`}
+              >
+                <List size={13} />
+                <span>רשימת החודש</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* 7-Column Hebrew Month Grid */}
+        {viewMode === 'agenda' ? (
+          <div className="divide-y divide-amber-800/12 dark:divide-amber-400/12">
+            {calendarData.cells.every(
+              (c) => (monthOccurrencesByDay.get(c.hebDay) || []).length === 0 && !c.isChag && !c.isRoshChodesh && !c.parasha
+            ) ? (
+              <div className="p-8 text-center text-sm text-stone-500 dark:text-purple-200/75">
+                אין אירועים מתוזמנים בחודש {calendarData.monthName}.
+              </div>
+            ) : (
+              calendarData.cells
+                .filter((cell) => {
+                  const occs = monthOccurrencesByDay.get(cell.hebDay) || [];
+                  return occs.length > 0 || cell.isToday || cell.isChag || cell.isRoshChodesh;
+                })
+                .map((cell) => {
+                  const dayOccs = monthOccurrencesByDay.get(cell.hebDay) || [];
+                  return (
+                    <div
+                      key={`ag_${cell.hebDay}`}
+                      className={`px-4 py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 ${
+                        cell.isToday
+                          ? 'bg-emerald-50/60 dark:bg-emerald-950/20'
+                          : cell.isChag
+                          ? 'bg-amber-50/40 dark:bg-purple-950/20'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 min-w-[140px]">
+                        <span className="text-sm font-bold text-purple-950 dark:text-amber-100">
+                          {cell.hebDayGematriya} {calendarData.monthName}
+                        </span>
+                        <span className="text-xs font-mono-num text-stone-500 dark:text-purple-200/70">
+                          ({cell.gregFormatted})
+                        </span>
+                        {cell.isToday && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200">
+                            היום
+                          </span>
+                        )}
+                        {cell.parasha && (
+                          <span className="text-[11px] font-medium text-purple-900 dark:text-amber-300">
+                            · {cell.parasha}
+                          </span>
+                        )}
+                        {cell.holidayLabels.slice(0, 2).map((lbl) => (
+                          <span
+                            key={`ag_lbl_${cell.hebDay}_${lbl}`}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-purple-900/40 text-amber-950 dark:text-amber-200 font-medium"
+                          >
+                            {lbl}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 flex-1">
+                        {dayOccs.length === 0 ? (
+                          <span className="text-xs text-stone-400 dark:text-purple-300/50">
+                            —
+                          </span>
+                        ) : (
+                          dayOccs.map((occ) => {
+                            const isSelected = selectedOcc?.occurrenceKey === occ.occurrenceKey;
+                            const chipStyle =
+                              EVENT_TYPE_CHIP_STYLES[occ.event.eventType] ||
+                              EVENT_TYPE_CHIP_STYLES.unspecified;
+                            return (
+                              <button
+                                key={`ag_${occ.occurrenceKey}`}
+                                type="button"
+                                onClick={() => setSelectedOcc(occ)}
+                                className={`text-right px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-all ${chipStyle} ${
+                                  isSelected ? 'ring-2 ring-purple-700 dark:ring-amber-400 shadow-xs' : 'hover:opacity-90'
+                                }`}
+                              >
+                                <span className="font-semibold">
+                                  {occ.milestone ? '★ ' : ''}
+                                  {[occ.event.firstName, occ.event.lastName].filter(Boolean).join(' ') ||
+                                    occ.renderedTitle}
+                                </span>
+                                <span className="opacity-80 mr-1.5">
+                                  ({EVENT_TYPE_LABELS[occ.event.eventType]})
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        ) : (
+        /* 7-Column Hebrew Month Grid */
         <div className="overflow-x-auto">
           <div className="min-w-[720px]">
             <div className="grid grid-cols-7 bg-[#f5efe2]/80 dark:bg-[#180c2c] border-b border-amber-800/15 dark:border-amber-400/15">
@@ -331,6 +467,7 @@ export const HebrewMonthCalendar: React.FC<HebrewMonthCalendarProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Legend */}
         <div className="px-5 py-3 border-t border-amber-800/15 dark:border-amber-400/15 flex flex-wrap items-center gap-3 text-[11px] text-stone-600 dark:text-purple-200/75">

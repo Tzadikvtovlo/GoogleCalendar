@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, ShieldCheck, X } from 'lucide-react';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface PrivacyPolicyContentProps {
   standalone?: boolean;
@@ -131,6 +132,8 @@ interface PrivacyPolicyModalProps {
 }
 
 export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ open, onClose }) => {
+  useModalEscape(open, onClose);
+
   if (!open) return null;
 
   return (
@@ -139,6 +142,9 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ open, on
       role="dialog"
       aria-modal="true"
       aria-label="מדיניות פרטיות"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto surface-modal rounded-2xl p-6 relative">
         <button

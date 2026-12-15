@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, X } from 'lucide-react';
 import { EventListDoc } from '../types/calendar';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface ShareModalProps {
   open: boolean;
@@ -24,6 +25,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       setAllowSubmissions(Boolean(list.allowSubmissions));
     }
   }, [open, list.allowSubmissions]);
+
+  useModalEscape(open, onClose, isUpdating);
 
   if (!open) return null;
 
@@ -73,6 +76,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isUpdating) onClose();
+      }}
     >
       <div className="w-full max-w-lg surface-modal rounded-2xl p-6 space-y-5">
         <div className="flex items-center justify-between">
