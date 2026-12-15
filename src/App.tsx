@@ -30,9 +30,11 @@ import {
   createEventList,
   deleteEventList,
   deleteHebrewEvent,
+  deleteShareSubmission,
   deleteUserContact,
   ensureUserProfile,
   fetchSharedListPublic,
+  reassignContactAcrossUserLists,
   subscribeListEvents,
   subscribeShareSubmissions,
   subscribeUserContacts,
@@ -48,6 +50,7 @@ import {
 import {
   computeAllUpcomingOccurrences,
   computeListSyncSignature,
+  toIsoDateString,
 } from './lib/hebrewEngine';
 import { downloadIcsFile, generateIcsContent } from './lib/icsGenerator';
 import { exportEventsToExcel } from './lib/excelExport';
@@ -56,12 +59,18 @@ import { AppView, Header } from './components/Header';
 import { ListSidebar } from './components/ListSidebar';
 import { EventsTable } from './components/EventsTable';
 import { EventModal } from './components/EventModal';
-import { ExcelImportBatch, ExcelImportModal } from './components/ExcelImportModal';
-import {
+import type { ExcelImportBatch } from './components/ExcelImportModal';
+import type {
   CalendarImportExecution,
-  CalendarImportModal,
   CalendarImportTab,
 } from './components/CalendarImportModal';
+
+const ExcelImportModal = React.lazy(() =>
+  import('./components/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }))
+);
+const CalendarImportModal = React.lazy(() =>
+  import('./components/CalendarImportModal').then((m) => ({ default: m.CalendarImportModal }))
+);
 import { TemplatesStudio } from './components/TemplatesStudio';
 import { TimelineDisplayPage } from './components/TimelineDisplayPage';
 import { ListSettingsModal } from './components/ListSettingsModal';
@@ -511,7 +520,7 @@ function MainApp() {
     ) {
       return;
     }
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = toIsoDateString();
     const storageKey = 'luach_ivri_notif_' + effectiveActiveList.id + '_' + todayIso;
     try {
       if (localStorage.getItem(storageKey)) return;
@@ -744,9 +753,9 @@ function MainApp() {
     );
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!effectiveActiveList) return;
-    exportEventsToExcel(effectiveActiveList, effectiveEvents, effectiveContacts);
+    await exportEventsToExcel(effectiveActiveList, effectiveEvents, effectiveContacts);
     showToast('קובץ האקסל הורד למחשב שלך');
   };
 
@@ -846,15 +855,7 @@ function MainApp() {
         googleResourceName: keptContact.googleResourceName,
         googleEtag: keptContact.googleEtag,
       });
-      const delSet = new Set(duplicateIdsToDelete);
-      for (const ev of effectiveEvents) {
-        if (ev.contactId && delSet.has(ev.contactId) && effectiveActiveList) {
-          await updateHebrewEvent(effectiveActiveList.id, ev.id, {
-            ...ev,
-            contactId: keptContact.id,
-          });
-        }
-      }
+      await reassignContactAcrossUserLists(user.uid, duplicateIdsToDelete, keptContact.id);
       for (const dupId of duplicateIdsToDelete) {
         await deleteUserContact(user.uid, dupId);
       }
@@ -876,10 +877,14 @@ function MainApp() {
 
   const handleDeleteContact = async (contactId: string): Promise<void> => {
     if (user) {
+      await reassignContactAcrossUserLists(user.uid, [contactId], '');
       await deleteUserContact(user.uid, contactId);
       return;
     }
     setOfflineContacts((prev) => prev.filter((c) => c.id !== contactId));
+    setOfflineEvents((prev) =>
+      prev.map((e) => (e.contactId === contactId ? { ...e, contactId: '' } : e))
+    );
   };
 
   const handleBulkUpsertContacts = async (
@@ -1298,6 +1303,12 @@ function MainApp() {
     showToast('הבקשה סומנה כנדחתה');
   };
 
+  const handleDeleteSubmission = async (sub: EventSubmissionDoc) => {
+    if (!user || !effectiveActiveList?.shareId) return;
+    await deleteShareSubmission(effectiveActiveList.shareId, sub.id, user.uid);
+    showToast('הפנייה נמחקה לצמיתות');
+  };
+
   // ---------- Render: Standalone Privacy Policy Mode (?privacy=1) ----------
   if (privacyParam) {
     return (
@@ -1405,54 +1416,29 @@ function MainApp() {
           }
           setIsExcelModalOpen(true);
         }}
+        showAppNav={Boolean(user || demoMode)}
         hasPendingSync={hasPendingSync}
         contactsCount={effectiveContacts.length}
       />
 
-      {/* Mobile Navigation Strip */}
+      {/* Mobile Quick Utilities Strip */}
       {(user || demoMode) && (
-        <div className="no-print md:hidden bg-[#fffdf8]/95 dark:bg-[#130922]/95 border-b border-amber-800/20 dark:border-amber-400/20 px-4 py-2 flex items-center gap-2 overflow-x-auto">
-          {(
-            [
-              { k: 'events', l: 'אירועים' },
-              { k: 'timeline', l: 'ציר זמן' },
-              { k: 'templates', l: 'תבניות' },
-              { k: 'contacts', l: 'אנשי קשר' },
-            ] as const
-          ).map((item) => (
+        <div className="no-print lg:hidden bg-[#fffdf8]/90 dark:bg-[#130922]/90 border-b border-amber-800/15 dark:border-amber-400/15 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={item.k}
               type="button"
-              onClick={() => setActiveView(item.k)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === item.k
-                  ? 'royal-cta-btn'
-                  : 'bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100'
-              }`}
+              onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
+              className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 cursor-pointer"
             >
-              {item.l}
+              ייבוא יומן / ICS
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setIsExcelModalOpen(true)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            ייבוא אקסל
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            ייבוא יומן / ICS
-          </button>
+          </div>
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 cursor-pointer"
           >
-            {theme === 'dark' ? 'בהיר' : 'כהה'}
+            {theme === 'dark' ? 'מצב בהיר' : 'מצב כהה'}
           </button>
         </div>
       )}
@@ -1627,26 +1613,32 @@ function MainApp() {
             onClose={() => setIsSubmissionsInboxOpen(false)}
             onApprove={handleApproveSubmission}
             onReject={handleRejectSubmission}
+            onDelete={handleDeleteSubmission}
           />
 
-          <ExcelImportModal
-            open={isExcelModalOpen}
-            list={effectiveActiveList}
-            existingEvents={effectiveEvents}
-            onClose={() => setIsExcelModalOpen(false)}
-            onImport={handleExcelImport}
-          />
-
-          <CalendarImportModal
-            open={calendarImportState.open}
-            initialTab={calendarImportState.tab}
-            isSignedIn={Boolean(user)}
-            activeList={effectiveActiveList}
-            existingEvents={effectiveEvents}
-            onSignIn={handleSignIn}
-            onClose={() => setCalendarImportState((prev) => ({ ...prev, open: false }))}
-            onImport={handleCalendarImportComplete}
-          />
+          <React.Suspense fallback={null}>
+            {isExcelModalOpen && (
+              <ExcelImportModal
+                open={isExcelModalOpen}
+                list={effectiveActiveList}
+                existingEvents={effectiveEvents}
+                onClose={() => setIsExcelModalOpen(false)}
+                onImport={handleExcelImport}
+              />
+            )}
+            {calendarImportState.open && (
+              <CalendarImportModal
+                open={calendarImportState.open}
+                initialTab={calendarImportState.tab}
+                isSignedIn={Boolean(user)}
+                activeList={effectiveActiveList}
+                existingEvents={effectiveEvents}
+                onSignIn={handleSignIn}
+                onClose={() => setCalendarImportState((prev) => ({ ...prev, open: false }))}
+                onImport={handleCalendarImportComplete}
+              />
+            )}
+          </React.Suspense>
 
           <ListSettingsModal
             open={isSettingsModalOpen}
