@@ -72,12 +72,14 @@ export function generateIcsContent(
   const now = new Date();
   const nowStamp = formatIcsTimestamp(now);
   const sequence = Math.floor(now.getTime() / 1000);
+  const hasAnyPerTypeReminder = (cfg: ReminderSettings) =>
+    Object.values(cfg.perTypePresets || {}).some((p) => Boolean(p) && p !== 'none');
   const settings: ReminderSettings | null =
     typeof reminderConfig === 'boolean'
       ? reminderConfig
         ? DEFAULT_REMINDER_SETTINGS
         : null
-      : reminderConfig.enabled && reminderConfig.preset !== 'none'
+      : reminderConfig.enabled && (reminderConfig.preset !== 'none' || hasAnyPerTypeReminder(reminderConfig))
       ? reminderConfig
       : null;
 
@@ -140,14 +142,17 @@ export function generateIcsContent(
 
     if (settings) {
       const remInfo =
-        occ.reminderInfo ||
-        computeReminderForDate(startDate, settings, isTimed ? occ.startTime : undefined, occ.event.eventType);
-      const mins = remInfo ? remInfo.minutesBeforeStart : 0;
-      lines.push('BEGIN:VALARM');
-      lines.push('ACTION:DISPLAY');
-      lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(occ.renderedTitle)}`));
-      lines.push(`TRIGGER:${mins === 0 ? 'PT0M' : `-PT${mins}M`}`);
-      lines.push('END:VALARM');
+        occ.reminderInfo !== undefined
+          ? occ.reminderInfo
+          : computeReminderForDate(startDate, settings, isTimed ? occ.startTime : undefined, occ.event.eventType);
+      if (remInfo) {
+        const mins = remInfo.minutesBeforeStart;
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(occ.renderedTitle)}`));
+        lines.push(`TRIGGER:${mins === 0 ? 'PT0M' : `-PT${mins}M`}`);
+        lines.push('END:VALARM');
+      }
     }
 
     lines.push('END:VEVENT');

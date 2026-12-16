@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -26,6 +27,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useModalEscape(open, onCancel, isBusy);
+
   if (!open) return null;
 
   return (
@@ -33,6 +36,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isBusy) onCancel();
+      }}
     >
       <div className="w-full max-w-md surface-modal rounded-2xl p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">

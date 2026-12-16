@@ -561,7 +561,180 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             לא נמצאו אירועים התואמים לחיפוש או לסינון הנוכחי.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Responsive Cards View */}
+          <div className="md:hidden divide-y divide-amber-800/12 dark:divide-amber-400/12">
+            <div className="px-4 py-2.5 bg-[#f7f0e2]/85 dark:bg-[#180c2c]/90 flex items-center justify-between text-xs text-purple-950 dark:text-amber-200">
+              <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAll}
+                  className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
+                />
+                <span>בחר הכל ({filteredRows.length})</span>
+              </label>
+            </div>
+            {filteredRows.map(
+              ({
+                event,
+                nextOcc,
+                decoded,
+                resolvedContact,
+                showAdarPref,
+                hasCustomWording,
+                fullName,
+                sourceHebFormatted,
+              }) => {
+                const mLabel = nextOcc ? milestoneText(nextOcc.milestone, nextOcc.age, event.eventType) : null;
+                const isMonthly = event.recurrenceFrequency === 'monthly';
+                const timeRange = formatTimeRange(event.startTime, event.endTime);
+                const isSoon =
+                  nextOcc !== null &&
+                  nextOcc.daysFromToday >= 0 &&
+                  nextOcc.daysFromToday <= 14;
+                const typeTextTone =
+                  event.eventType === 'birthday'
+                    ? 'text-purple-900 dark:text-purple-300'
+                    : event.eventType === 'anniversary'
+                    ? 'text-amber-800 dark:text-amber-300'
+                    : event.eventType === 'yahrzeit'
+                    ? 'text-fuchsia-900 dark:text-fuchsia-300'
+                    : 'text-stone-600 dark:text-purple-200/70';
+
+                return (
+                  <div key={`mob_${event.id}`} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <label className="flex items-start gap-2.5 cursor-pointer min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(event.id)}
+                          onChange={() => toggleSelectOne(event.id)}
+                          aria-label={`בחר את ${fullName}`}
+                          className="mt-1 rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-purple-950 dark:text-amber-50 truncate">
+                            {fullName}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs mt-0.5">
+                            <span className={`font-medium ${typeTextTone}`}>
+                              {EVENT_TYPE_LABELS[event.eventType]}
+                            </span>
+                            <span className="text-stone-400">·</span>
+                            <span className="text-stone-700 dark:text-purple-100/85">
+                              {sourceHebFormatted}
+                            </span>
+                            {event.afterSunset && (
+                              <span className="text-[11px] text-stone-500 dark:text-purple-200/65">
+                                · אחרי שקיעה
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditEvent(event)}
+                          className="p-2 text-stone-500 dark:text-purple-200/70 hover:text-purple-900 dark:hover:text-amber-300 rounded-lg cursor-pointer"
+                          title="ערוך"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEvent(event)}
+                          className="p-2 text-stone-500 dark:text-purple-200/70 hover:text-red-600 dark:hover:text-red-400 rounded-lg cursor-pointer"
+                          title="מחק"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {nextOcc && (
+                      <div className="p-2.5 rounded-xl surface-inset space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono-num font-semibold text-purple-950 dark:text-amber-50">
+                            מועד קרוב: {nextOcc.gregorianFormatted}
+                          </span>
+                          <span
+                            className={`font-mono-num ${
+                              isSoon
+                                ? 'text-purple-900 dark:text-amber-300 font-semibold'
+                                : 'text-stone-600 dark:text-purple-200/75'
+                            }`}
+                          >
+                            {formatCountdown(nextOcc.daysFromToday)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-stone-600 dark:text-purple-200/75">
+                          <span>{nextOcc.hebrewDateFormatted}</span>
+                          {nextOcc.age !== null && !isMonthly && nextOcc.milestone !== 'yahrzeit11Months' && (
+                            <span>· שנה {nextOcc.age} ({nextOcc.ageHebrew})</span>
+                          )}
+                          {mLabel && (
+                            <span className="font-semibold text-amber-800 dark:text-amber-300">
+                              · {mLabel}
+                            </span>
+                          )}
+                          {timeRange && (
+                            <span className="inline-flex items-center gap-1 font-mono-num text-purple-900 dark:text-amber-200">
+                              <Clock size={11} />
+                              {timeRange}
+                            </span>
+                          )}
+                        </div>
+                        {(nextOcc.isShabbatOrChag && nextOcc.holyDayLabel) || nextOcc.reminderInfo?.shiftedForShabbatChag ? (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                            {nextOcc.isShabbatOrChag && nextOcc.holyDayLabel && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100/90 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 font-medium">
+                                {nextOcc.holyDayLabel}
+                              </span>
+                            )}
+                            {nextOcc.reminderInfo?.shiftedForShabbatChag && (
+                              <span className="inline-flex items-center gap-1 text-purple-800 dark:text-amber-300">
+                                <Bell size={11} />
+                                מוקדם: {nextOcc.reminderInfo.reminderDateLabel}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {(decoded.cleanNotes || resolvedContact.email || resolvedContact.phone || showAdarPref || hasCustomWording) && (
+                      <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-stone-600 dark:text-purple-200/75">
+                        {decoded.cleanNotes && <span>{decoded.cleanNotes}</span>}
+                        {showAdarPref && !isMonthly && (
+                          <span>· {ADAR_PREFERENCE_LABELS[event.adarPreference]}</span>
+                        )}
+                        {hasCustomWording && (
+                          <span className="inline-flex items-center gap-1 text-purple-900 dark:text-amber-300 font-medium">
+                            <Sparkles size={11} /> ניסוח מותאם
+                          </span>
+                        )}
+                        {resolvedContact.email && (
+                          <a href={'mailto:' + resolvedContact.email} dir="ltr" className="inline-flex items-center gap-1 hover:underline">
+                            <Mail size={11} /> {resolvedContact.email}
+                          </a>
+                        )}
+                        {resolvedContact.phone && (
+                          <a href={'tel:' + resolvedContact.phone.replace(/[^\d+]/g, '')} dir="ltr" className="inline-flex items-center gap-1 font-mono-num hover:underline">
+                            <Phone size={11} /> {resolvedContact.phone}
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-right border-collapse">
               <thead>
                 <tr className="border-b border-amber-800/20 dark:border-amber-400/20 bg-[#f6efe1]/85 dark:bg-[#1a0d30]/90 text-xs font-semibold text-purple-950 dark:text-amber-200">
@@ -812,6 +985,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

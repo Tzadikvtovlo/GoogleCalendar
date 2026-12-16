@@ -285,10 +285,10 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <div className="surface-inset rounded-xl p-3 space-y-1">
               <div className="text-xs font-semibold text-purple-950 dark:text-amber-100">
-                חישוב שקיעה
+                התחשבות בשקיעה
               </div>
               <div className="text-xs text-stone-600 dark:text-purple-200/75">
-                הסטה אוטומטית ליום העברי הבא במידת הצורך
+                סימון &quot;אחרי שקיעה&quot; מסיט אוטומטית ליום העברי הבא
               </div>
             </div>
             <div className="surface-inset rounded-xl p-3 space-y-1">

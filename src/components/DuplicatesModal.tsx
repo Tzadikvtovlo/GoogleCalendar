@@ -8,6 +8,7 @@ import {
   findDuplicateEventGroups,
   formatHebrewDate,
 } from '../lib/hebrewEngine';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface DuplicatesModalProps {
   open: boolean;
@@ -54,6 +55,8 @@ export const DuplicatesModal: React.FC<DuplicatesModalProps> = ({
   const [skippedGroupIds, setSkippedGroupIds] = useState<Set<string>>(new Set());
   const [busyGroupId, setBusyGroupId] = useState<string | null>(null);
   const [isMergingAll, setIsMergingAll] = useState(false);
+
+  useModalEscape(open, onClose, isMergingAll || Boolean(busyGroupId));
 
   const eventGroups = useMemo(
     () => (mode === 'events' ? findDuplicateEventGroups(events) : []),
@@ -174,6 +177,9 @@ export const DuplicatesModal: React.FC<DuplicatesModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isMergingAll && !busyGroupId) onClose();
+      }}
     >
       <div className="w-full max-w-2xl surface-modal rounded-2xl overflow-hidden my-6">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">

@@ -1,5 +1,4 @@
-import * as XLSX from 'xlsx';
-import JSZip from 'jszip';
+import type * as XLSXTypes from 'xlsx';
 import {
   AdarPreference,
   EventType,
@@ -8,8 +7,10 @@ import {
   HebrewEventDoc,
 } from '../types/calendar';
 import {
+  clampGregorianDay,
   convertGregorianToHebrew,
   formatHebrewDate,
+  isValidTimeHHMM,
   parseGregorianFlexible,
   parseHebrewDateString,
   parseHebrewMonthInput,
@@ -47,6 +48,9 @@ export const EXCEL_MAPPING_OPTIONS: ColumnMappingOption[] = [
   { value: 'lastName', label: 'שם משפחה', group: 'שמות ופרטים' },
   { value: 'eventType', label: 'סוג אירוע (יום הולדת / נישואין / פטירה / לא מוגדר)', group: 'שמות ופרטים' },
   { value: 'gender', label: 'מגדר (זכר / נקבה — לבר/בת מצווה)', group: 'שמות ופרטים' },
+  { value: 'startTime', label: 'שעה / שעת התחלה (לדוגמה 09:00 או 09:00–10:00)', group: 'שמות ופרטים' },
+  { value: 'endTime', label: 'שעת סיום (לדוגמה 10:30)', group: 'שמות ופרטים' },
+  { value: 'recurrenceFrequency', label: 'תדירות חזרה (שנתי / חודשי)', group: 'שמות ופרטים' },
   { value: 'email', label: 'אימייל / כתובת מייל', group: 'שמות ופרטים' },
   { value: 'phone', label: 'טלפון / נייד', group: 'שמות ופרטים' },
   { value: 'notes', label: 'הערות', group: 'שמות ופרטים' },
@@ -88,6 +92,7 @@ async function extractExcelTablesFromZip(
   if (typeof DOMParser === 'undefined') return result;
 
   try {
+    const { default: JSZip } = await import('jszip');
     const zip = await JSZip.loadAsync(buffer);
     const workbookXml = await zip.file('xl/workbook.xml')?.async('text');
     const workbookRelsXml = await zip.file('xl/_rels/workbook.xml.rels')?.async('text');
@@ -326,11 +331,12 @@ function splitSheetMatrixIntoTables(rawMatrix: unknown[][]): unknown[][][] {
   return finalBlocks.filter((b) => b.length >= 2);
 }
 
-export function extractParsedWorkbook(
-  workbook: XLSX.WorkBook,
+async function extractParsedWorkbook(
+  workbook: XLSXTypes.WorkBook,
   fileName: string,
   tablesBySheet: Record<string, ExcelTableMeta[]> = {}
-): ParsedWorkbook {
+): Promise<ParsedWorkbook> {
+  const XLSX = await import('xlsx');
   const sheets: Record<string, ParsedSheetData> = {};
   const orderedKeys: string[] = [];
 
@@ -455,6 +461,7 @@ export function extractParsedWorkbook(
 }
 
 export async function parseExcelFile(file: File): Promise<ParsedWorkbook> {
+  const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
   const tablesBySheet = await extractExcelTablesFromZip(buffer);
@@ -518,6 +525,7 @@ export async function fetchGoogleSheetWorkbook(rawUrl: string): Promise<ParsedWo
     if (res.ok && !contentType.includes('text/html')) {
       const buf = await res.arrayBuffer();
       if (buf.byteLength > 0) {
+        const XLSX = await import('xlsx');
         const workbook = XLSX.read(buf, { type: 'array', cellDates: false });
         if (workbook.SheetNames.length > 0) {
           const tablesBySheet = await extractExcelTablesFromZip(buf);
@@ -562,6 +570,7 @@ export async function fetchGoogleSheetWorkbook(rawUrl: string): Promise<ParsedWo
     );
   }
 
+  const XLSX = await import('xlsx');
   const wb = XLSX.read(csvText, { type: 'string' });
   if (wb.SheetNames.length > 0 && wb.SheetNames[0] === 'Sheet1') {
     const sheetObj = wb.Sheets['Sheet1'];
@@ -642,6 +651,12 @@ export function autoDetectColumnMappings(headers: string[]): Record<string, Exce
       mappings[h] = 'gregMonth';
     } else if (clean === 'יום' || clean === 'day') {
       mappings[h] = 'gregDay';
+    } else if (clean.includes('שעת סיום') || clean.includes('end time') || clean === 'end') {
+      mappings[h] = 'endTime';
+    } else if (clean === 'שעה' || clean.includes('שעת התחלה') || clean.includes('start time') || clean === 'time') {
+      mappings[h] = 'startTime';
+    } else if (clean.includes('תדירות') || clean.includes('recurrence') || clean.includes('frequency')) {
+      mappings[h] = 'recurrenceFrequency';
     } else if (clean.includes('מייל') || clean.includes('email') || clean.includes('e-mail') || clean.includes('דוא')) {
       mappings[h] = 'email';
     } else if (clean.includes('טלפון') || clean.includes('נייד') || clean.includes('phone') || clean.includes('mobile') || clean.includes('פלאפון')) {
@@ -676,6 +691,9 @@ export interface PreviewImportedRow {
   hebMonth: number;
   hebYear: number;
   adarPreference: AdarPreference;
+  startTime?: string;
+  endTime?: string;
+  recurrenceFrequency?: 'yearly' | 'monthly';
   email?: string;
   phone?: string;
   notes: string;
@@ -789,6 +807,9 @@ export function buildImportPreview(
     let fullName = '';
     let eventType: EventType = defaults.eventType;
     let gender: Gender = 'unspecified';
+    let startTime = '';
+    let endTime = '';
+    let recurrenceFrequency: 'yearly' | 'monthly' = 'yearly';
     let email = '';
     let phone = '';
     let notes = '';
@@ -826,6 +847,37 @@ export function buildImportPreview(
         case 'gender':
           gender = parseGenderVal(val);
           break;
+        case 'startTime': {
+          const rawT = String(val).trim();
+          const times = rawT.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g);
+          if (times && times.length > 0) {
+            const norm = (s: string) => {
+              const [hh, mm] = s.split(':');
+              return `${hh.padStart(2, '0')}:${mm}`;
+            };
+            const sNorm = norm(times[0]);
+            if (isValidTimeHHMM(sNorm)) startTime = sNorm;
+            if (!endTime && times.length > 1) {
+              const eNorm = norm(times[1]);
+              if (isValidTimeHHMM(eNorm) && eNorm > sNorm) endTime = eNorm;
+            }
+          }
+          break;
+        }
+        case 'endTime': {
+          const rawT = String(val).trim();
+          const m = rawT.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+          if (m) {
+            const eNorm = `${m[1].padStart(2, '0')}:${m[2]}`;
+            if (isValidTimeHHMM(eNorm)) endTime = eNorm;
+          }
+          break;
+        }
+        case 'recurrenceFrequency': {
+          const r = String(val).trim().toLowerCase();
+          recurrenceFrequency = r.includes('חודש') || r.includes('month') ? 'monthly' : 'yearly';
+          break;
+        }
         case 'email':
           email = String(val).trim().slice(0, 160);
           break;
@@ -941,6 +993,11 @@ export function buildImportPreview(
       }
 
       if (gregDay > 0 && gregMonth > 0) {
+        const safeDay = clampGregorianDay(gregDay, gregMonth, gregYear);
+        if (safeDay !== gregDay) {
+          gregDay = safeDay;
+          warning = 'היום בחודש הותאם למספר הימים התקין בחודש זה';
+        }
         const converted = convertGregorianToHebrew(gregYear, gregMonth, gregDay, afterSunset);
         hebDay = converted.hebDay;
         hebMonth = converted.hebMonth;
@@ -998,6 +1055,8 @@ export function buildImportPreview(
       hebMonth,
       hebYear,
       adarPreference,
+      ...(startTime ? { startTime, ...(endTime && endTime > startTime ? { endTime } : {}) } : {}),
+      recurrenceFrequency,
       email,
       phone,
       notes: notes.slice(0, 500),
@@ -1007,7 +1066,8 @@ export function buildImportPreview(
   });
 }
 
-export function downloadSampleExcel(): void {
+export async function downloadSampleExcel(): Promise<void> {
+  const XLSX = await import('xlsx');
   const sampleRows = [
     {
       'שם פרטי': 'יוסי',
@@ -1018,6 +1078,9 @@ export function downloadSampleExcel(): void {
       'מגדר': 'זכר',
       'תאריך עברי': '',
       'העדפת אדר': "אדר ב'",
+      'שעה': '09:00–10:00',
+      'אימייל': 'yossi@example.com',
+      'טלפון': '050-1234567',
       'הערות': 'בר מצווה מתקרב',
     },
     {
@@ -1029,6 +1092,9 @@ export function downloadSampleExcel(): void {
       'מגדר': '',
       'תאריך עברי': '',
       'העדפת אדר': '',
+      'שעה': '',
+      'אימייל': '',
+      'טלפון': '',
       'הערות': 'חופה בערב',
     },
     {
@@ -1040,6 +1106,9 @@ export function downloadSampleExcel(): void {
       'מגדר': 'זכר',
       'תאריך עברי': 'ט״ו באדר א׳ תשנ״ט',
       'העדפת אדר': "אדר א'",
+      'שעה': '',
+      'אימייל': '',
+      'טלפון': '',
       'הערות': 'סבא ז"ל',
     },
     {
@@ -1051,6 +1120,9 @@ export function downloadSampleExcel(): void {
       'מגדר': 'נקבה',
       'תאריך עברי': '',
       'העדפת אדר': '',
+      'שעה': '',
+      'אימייל': '',
+      'טלפון': '',
       'הערות': 'תאריך חלקי ללא שנת לידה',
     },
   ];

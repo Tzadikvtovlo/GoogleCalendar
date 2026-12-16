@@ -20,7 +20,9 @@ import {
   HEBREW_MONTHS,
   convertGregorianToHebrew,
   formatHebrewDate,
+  parseHebrewYearFlexible,
 } from '../lib/hebrewEngine';
+import { useModalEscape } from '../lib/useModalEffects';
 import {
   ImportedEventCandidate,
   RawCalendarEvent,
@@ -84,6 +86,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
   const [sourceLabel, setSourceLabel] = useState<string>('');
   const [candidates, setCandidates] = useState<ImportedEventCandidate[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [yearDrafts, setYearDrafts] = useState<Record<string, string>>({});
 
   // Parsing options
   const [deduplicateRecurring, setDeduplicateRecurring] = useState<boolean>(true);
@@ -111,6 +114,7 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
     setCandidates([]);
     setSourceLabel('');
     setSearchQuery('');
+    setYearDrafts({});
     setError('');
     setDeduplicateRecurring(true);
     setSunsetMode('auto');
@@ -351,6 +355,8 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
     }
   };
 
+  useModalEscape(open, onClose, isImporting);
+
   if (!open) return null;
 
   return (
@@ -358,6 +364,9 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isImporting) onClose();
+      }}
     >
       <div className="w-full max-w-5xl surface-modal rounded-2xl my-6 overflow-hidden">
         {/* Modal Header */}
@@ -740,16 +749,34 @@ export const CalendarImportModal: React.FC<CalendarImportModalProps> = ({
                             </select>
                             <input
                               type="text"
-                              value={c.hebYear > 0 ? String(c.hebYear) : ''}
+                              value={yearDrafts[c.tempId] ?? (c.hebYear > 0 ? String(c.hebYear) : '')}
                               placeholder="שנה"
                               onChange={(e) => {
-                                const val = Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 4));
-                                updateCandidate(c.tempId, {
-                                  hebYear: val >= 5000 && val <= 6500 ? val : 0,
-                                });
+                                const raw = e.target.value.slice(0, 10);
+                                setYearDrafts((prev) => ({ ...prev, [c.tempId]: raw }));
+                                if (!raw.trim()) {
+                                  updateCandidate(c.tempId, { hebYear: 0 });
+                                  return;
+                                }
+                                const parsed = parseHebrewYearFlexible(raw);
+                                if (parsed > 0) {
+                                  updateCandidate(c.tempId, { hebYear: parsed });
+                                }
                               }}
-                              className="w-14 px-1.5 py-1 font-mono-num rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                              title="שנת מקור עברית בספרות (למשל 5755)"
+                              onBlur={() => {
+                                const draft = yearDrafts[c.tempId];
+                                if (draft !== undefined) {
+                                  const parsed = parseHebrewYearFlexible(draft);
+                                  updateCandidate(c.tempId, { hebYear: parsed });
+                                  setYearDrafts((prev) => {
+                                    const next = { ...prev };
+                                    delete next[c.tempId];
+                                    return next;
+                                  });
+                                }
+                              }}
+                              className="w-16 px-1.5 py-1 font-mono-num rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                              title="שנת מקור עברית (5755 או תשנ״ה)"
                             />
                           </div>
                         </td>

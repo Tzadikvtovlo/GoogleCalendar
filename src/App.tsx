@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { months } from '@hebcal/hdate';
 import {
   AdarPreference,
   ContactDoc,
   DEFAULT_REMINDER_SETTINGS,
-  DEFAULT_TEMPLATES,
   EventListDoc,
   EventSubmissionDoc,
   EventTemplates,
@@ -30,9 +28,11 @@ import {
   createEventList,
   deleteEventList,
   deleteHebrewEvent,
+  deleteShareSubmission,
   deleteUserContact,
   ensureUserProfile,
   fetchSharedListPublic,
+  reassignContactAcrossUserLists,
   subscribeListEvents,
   subscribeShareSubmissions,
   subscribeUserContacts,
@@ -56,180 +56,48 @@ import { AppView, Header } from './components/Header';
 import { ListSidebar } from './components/ListSidebar';
 import { EventsTable } from './components/EventsTable';
 import { EventModal } from './components/EventModal';
-import { ExcelImportBatch, ExcelImportModal } from './components/ExcelImportModal';
-import {
+import type { ExcelImportBatch } from './components/ExcelImportModal';
+import type {
   CalendarImportExecution,
-  CalendarImportModal,
   CalendarImportTab,
 } from './components/CalendarImportModal';
-import { TemplatesStudio } from './components/TemplatesStudio';
-import { TimelineDisplayPage } from './components/TimelineDisplayPage';
+
+const ExcelImportModal = React.lazy(() =>
+  import('./components/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }))
+);
+const CalendarImportModal = React.lazy(() =>
+  import('./components/CalendarImportModal').then((m) => ({ default: m.CalendarImportModal }))
+);
 import { ListSettingsModal } from './components/ListSettingsModal';
 import { ShareModal } from './components/ShareModal';
-import { GoogleSyncModal } from './components/GoogleSyncModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { LandingScreen } from './components/LandingScreen';
 import { PrivacyPolicyModal, PrivacyPolicyPage } from './components/PrivacyPolicy';
-import { ContactsDirectory } from './components/ContactsDirectory';
+import {
+  DEMO_LIST,
+  loadOfflineContacts,
+  loadOfflineEvents,
+  loadOfflineLists,
+  saveOfflineContacts,
+  saveOfflineEvents,
+  saveOfflineLists,
+} from './lib/offlineStorage';
+import { useBrowserDigest } from './hooks/useBrowserDigest';
+
+const TemplatesStudio = React.lazy(() =>
+  import('./components/TemplatesStudio').then((m) => ({ default: m.TemplatesStudio }))
+);
+const TimelineDisplayPage = React.lazy(() =>
+  import('./components/TimelineDisplayPage').then((m) => ({ default: m.TimelineDisplayPage }))
+);
+const ContactsDirectory = React.lazy(() =>
+  import('./components/ContactsDirectory').then((m) => ({ default: m.ContactsDirectory }))
+);
+const GoogleSyncModal = React.lazy(() =>
+  import('./components/GoogleSyncModal').then((m) => ({ default: m.GoogleSyncModal }))
+);
 import { SubmissionModal } from './components/SubmissionModal';
 import { SubmissionsInboxModal } from './components/SubmissionsInboxModal';
-
-const OFFLINE_LISTS_KEY = 'luach_ivri_offline_lists_v1';
-const OFFLINE_EVENTS_KEY = 'luach_ivri_offline_events_v1';
-const OFFLINE_CONTACTS_KEY = 'luach_ivri_offline_contacts_v1';
-
-const DEMO_LIST: EventListDoc = {
-  id: 'offline_list_default',
-  ownerId: 'offline',
-  name: 'רשימה מקומית (אופליין)',
-  description: 'נשמרת במחשב שלך לעבודה מלאה גם ללא חיבור לאינטרנט',
-  yearsAhead: 10,
-  defaultAdarPreference: 'adar_b',
-  milestones: { chalakah: true, batMitzvah: true, barMitzvah: true, yahrzeit11Months: true, roundYears: true },
-  templates: DEFAULT_TEMPLATES,
-  googleCalendarId: '',
-  googleCalendarSummary: '',
-  lastSyncedIso: '',
-  lastSyncedHash: '',
-  reminderSettings: DEFAULT_REMINDER_SETTINGS,
-  shareEnabled: false,
-  shareId: '',
-};
-
-const DEMO_EVENTS: HebrewEventDoc[] = [
-  {
-    id: 'demo_1',
-    listId: 'offline_list_default',
-    ownerId: 'offline',
-    firstName: 'יוסי',
-    lastName: 'כהן',
-    eventType: 'birthday',
-    gender: 'male',
-    sourceCalendar: 'gregorian',
-    gregYear: 2014,
-    gregMonth: 3,
-    gregDay: 14,
-    afterSunset: false,
-    hebDay: 12,
-    hebMonth: months.ADAR_II,
-    hebYear: 5774,
-    adarPreference: 'adar_b',
-    enableMilestones: true,
-    notes: 'עלייה לתורה',
-  },
-  {
-    id: 'demo_2',
-    listId: 'offline_list_default',
-    ownerId: 'offline',
-    firstName: 'נועה',
-    lastName: 'ישראלי',
-    eventType: 'birthday',
-    gender: 'female',
-    sourceCalendar: 'gregorian',
-    gregYear: 2015,
-    gregMonth: 1,
-    gregDay: 30,
-    afterSunset: true,
-    hebDay: 11,
-    hebMonth: months.SHVAT,
-    hebYear: 5775,
-    adarPreference: 'adar_b',
-    enableMilestones: true,
-    notes: '',
-  },
-  {
-    id: 'demo_3',
-    listId: 'offline_list_default',
-    ownerId: 'offline',
-    firstName: 'דוד ושרה',
-    lastName: 'לוי',
-    eventType: 'anniversary',
-    gender: 'unspecified',
-    sourceCalendar: 'hebrew',
-    gregYear: 0,
-    gregMonth: 0,
-    gregDay: 0,
-    afterSunset: false,
-    hebDay: 15,
-    hebMonth: months.AV,
-    hebYear: 5772,
-    adarPreference: 'adar_b',
-    enableMilestones: false,
-    notes: 'ט״ו באב',
-  },
-  {
-    id: 'demo_4',
-    listId: 'offline_list_default',
-    ownerId: 'offline',
-    firstName: 'אברהם בן יצחק',
-    lastName: 'מזרחי',
-    eventType: 'yahrzeit',
-    gender: 'male',
-    sourceCalendar: 'hebrew',
-    gregYear: 0,
-    gregMonth: 0,
-    gregDay: 0,
-    afterSunset: false,
-    hebDay: 18,
-    hebMonth: months.ADAR_I,
-    hebYear: 5765,
-    adarPreference: 'adar_a',
-    enableMilestones: false,
-    notes: 'סבא ז״ל',
-  },
-];
-
-function loadOfflineLists(): EventListDoc[] {
-  try {
-    const raw = localStorage.getItem(OFFLINE_LISTS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as EventListDoc[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((l) => ({
-          ...DEMO_LIST,
-          ...l,
-          milestones: {
-            ...DEMO_LIST.milestones,
-            ...(l.milestones || {}),
-          },
-          reminderSettings: {
-            ...DEFAULT_REMINDER_SETTINGS,
-            ...(l.reminderSettings || {}),
-          },
-        }));
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return [DEMO_LIST];
-}
-
-function loadOfflineContacts(): ContactDoc[] {
-  try {
-    const raw = localStorage.getItem(OFFLINE_CONTACTS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as ContactDoc[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return [];
-}
-
-function loadOfflineEvents(): HebrewEventDoc[] {
-  try {
-    const raw = localStorage.getItem(OFFLINE_EVENTS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as HebrewEventDoc[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEMO_EVENTS;
-}
 
 function MainApp() {
   const shareParam = useMemo(() => {
@@ -326,27 +194,13 @@ function MainApp() {
   const [offlineContacts, setOfflineContacts] = useState<ContactDoc[]>(loadOfflineContacts);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(OFFLINE_LISTS_KEY, JSON.stringify(offlineLists));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveOfflineLists(offlineLists);
   }, [offlineLists]);
-
   useEffect(() => {
-    try {
-      localStorage.setItem(OFFLINE_EVENTS_KEY, JSON.stringify(offlineEvents));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveOfflineEvents(offlineEvents);
   }, [offlineEvents]);
-
   useEffect(() => {
-    try {
-      localStorage.setItem(OFFLINE_CONTACTS_KEY, JSON.stringify(offlineContacts));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveOfflineContacts(offlineContacts);
   }, [offlineContacts]);
 
   // UI Navigation & Modals
@@ -501,45 +355,7 @@ function MainApp() {
     [submissions]
   );
 
-  // Daily browser notification digest check
-  useEffect(() => {
-    if (
-      !effectiveActiveList?.reminderSettings?.browserDigestEnabled ||
-      effectiveEvents.length === 0 ||
-      typeof Notification === 'undefined' ||
-      Notification.permission !== 'granted'
-    ) {
-      return;
-    }
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const storageKey = 'luach_ivri_notif_' + effectiveActiveList.id + '_' + todayIso;
-    try {
-      if (localStorage.getItem(storageKey)) return;
-    } catch {
-      return;
-    }
-    const occs = computeAllUpcomingOccurrences(
-      effectiveEvents,
-      effectiveActiveList,
-      effectiveContacts
-    ).filter((o) => o.daysFromToday === 0 || o.daysFromToday === 1);
-    if (occs.length === 0) return;
-
-    const preview = occs
-      .slice(0, 3)
-      .map((o) => (o.daysFromToday === 0 ? 'היום: ' : 'מחר: ') + o.renderedTitle)
-      .join(' · ');
-    const more = occs.length > 3 ? ' ועוד ' + (occs.length - 3) : '';
-    try {
-      new Notification('לוח עברי — ' + effectiveActiveList.name, {
-        body: preview + more,
-        tag: storageKey,
-      });
-      localStorage.setItem(storageKey, '1');
-    } catch {
-      // ignore Notification errors
-    }
-  }, [effectiveActiveList, effectiveEvents, effectiveContacts]);
+  useBrowserDigest(effectiveActiveList, effectiveEvents, effectiveContacts);
 
   const hasPendingSync = useMemo(() => {
     if (!user || !effectiveActiveList || !effectiveActiveList.googleCalendarId) {
@@ -744,9 +560,9 @@ function MainApp() {
     );
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!effectiveActiveList) return;
-    exportEventsToExcel(effectiveActiveList, effectiveEvents, effectiveContacts);
+    await exportEventsToExcel(effectiveActiveList, effectiveEvents, effectiveContacts);
     showToast('קובץ האקסל הורד למחשב שלך');
   };
 
@@ -846,15 +662,7 @@ function MainApp() {
         googleResourceName: keptContact.googleResourceName,
         googleEtag: keptContact.googleEtag,
       });
-      const delSet = new Set(duplicateIdsToDelete);
-      for (const ev of effectiveEvents) {
-        if (ev.contactId && delSet.has(ev.contactId) && effectiveActiveList) {
-          await updateHebrewEvent(effectiveActiveList.id, ev.id, {
-            ...ev,
-            contactId: keptContact.id,
-          });
-        }
-      }
+      await reassignContactAcrossUserLists(user.uid, duplicateIdsToDelete, keptContact.id);
       for (const dupId of duplicateIdsToDelete) {
         await deleteUserContact(user.uid, dupId);
       }
@@ -876,10 +684,14 @@ function MainApp() {
 
   const handleDeleteContact = async (contactId: string): Promise<void> => {
     if (user) {
+      await reassignContactAcrossUserLists(user.uid, [contactId], '');
       await deleteUserContact(user.uid, contactId);
       return;
     }
     setOfflineContacts((prev) => prev.filter((c) => c.id !== contactId));
+    setOfflineEvents((prev) =>
+      prev.map((e) => (e.contactId === contactId ? { ...e, contactId: '' } : e))
+    );
   };
 
   const handleBulkUpsertContacts = async (
@@ -1298,6 +1110,12 @@ function MainApp() {
     showToast('הבקשה סומנה כנדחתה');
   };
 
+  const handleDeleteSubmission = async (sub: EventSubmissionDoc) => {
+    if (!user || !effectiveActiveList?.shareId) return;
+    await deleteShareSubmission(effectiveActiveList.shareId, sub.id, user.uid);
+    showToast('הפנייה נמחקה לצמיתות');
+  };
+
   // ---------- Render: Standalone Privacy Policy Mode (?privacy=1) ----------
   if (privacyParam) {
     return (
@@ -1355,16 +1173,24 @@ function MainApp() {
             </div>
           ) : (
             <>
-              <TimelineDisplayPage
-                list={sharedData.list}
-                events={sharedData.events}
-                isSharedView
-                onOpenSubmissionModal={
-                  sharedData.list.allowSubmissions
-                    ? () => setIsSubmissionModalOpen(true)
-                    : undefined
+              <React.Suspense
+                fallback={
+                  <div className="surface-card rounded-xl p-10 text-center text-sm text-slate-500">
+                    טוען תצוגה...
+                  </div>
                 }
-              />
+              >
+                <TimelineDisplayPage
+                  list={sharedData.list}
+                  events={sharedData.events}
+                  isSharedView
+                  onOpenSubmissionModal={
+                    sharedData.list.allowSubmissions
+                      ? () => setIsSubmissionModalOpen(true)
+                      : undefined
+                  }
+                />
+              </React.Suspense>
               {shareParam && sharedData.list.allowSubmissions && (
                 <SubmissionModal
                   open={isSubmissionModalOpen}
@@ -1405,54 +1231,29 @@ function MainApp() {
           }
           setIsExcelModalOpen(true);
         }}
+        showAppNav={Boolean(user || demoMode)}
         hasPendingSync={hasPendingSync}
         contactsCount={effectiveContacts.length}
       />
 
-      {/* Mobile Navigation Strip */}
+      {/* Mobile Quick Utilities Strip */}
       {(user || demoMode) && (
-        <div className="no-print md:hidden bg-[#fffdf8]/95 dark:bg-[#130922]/95 border-b border-amber-800/20 dark:border-amber-400/20 px-4 py-2 flex items-center gap-2 overflow-x-auto">
-          {(
-            [
-              { k: 'events', l: 'אירועים' },
-              { k: 'timeline', l: 'ציר זמן' },
-              { k: 'templates', l: 'תבניות' },
-              { k: 'contacts', l: 'אנשי קשר' },
-            ] as const
-          ).map((item) => (
+        <div className="no-print lg:hidden bg-[#fffdf8]/90 dark:bg-[#130922]/90 border-b border-amber-800/15 dark:border-amber-400/15 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={item.k}
               type="button"
-              onClick={() => setActiveView(item.k)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === item.k
-                  ? 'royal-cta-btn'
-                  : 'bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100'
-              }`}
+              onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
+              className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 cursor-pointer"
             >
-              {item.l}
+              ייבוא יומן / ICS
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setIsExcelModalOpen(true)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            ייבוא אקסל
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalendarImportState({ open: true, tab: 'ics' })}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            ייבוא יומן / ICS
-          </button>
+          </div>
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-[#f4ecdc] dark:bg-[#22123c] text-purple-950 dark:text-amber-100 cursor-pointer"
           >
-            {theme === 'dark' ? 'בהיר' : 'כהה'}
+            {theme === 'dark' ? 'מצב בהיר' : 'מצב כהה'}
           </button>
         </div>
       )}
@@ -1563,40 +1364,50 @@ function MainApp() {
                   onUpdateYearsAhead={(y) => void handleUpdateYearsAhead(y)}
                   onMergeDuplicateEvent={handleMergeDuplicateEvent}
                 />
-              ) : activeView === 'timeline' ? (
-                <TimelineDisplayPage
-                  list={effectiveActiveList}
-                  events={effectiveEvents}
-                  contacts={effectiveContacts}
-                  userEmail={user?.email || ''}
-                />
-              ) : activeView === 'contacts' ? (
-                <ContactsDirectory
-                  contacts={effectiveContacts}
-                  events={effectiveEvents}
-                  activeList={effectiveActiveList}
-                  isSignedIn={Boolean(user)}
-                  onAddContact={handleAddContact}
-                  onUpdateContact={handleUpdateContact}
-                  onDeleteContact={handleDeleteContact}
-                  onBulkUpsertContacts={handleBulkUpsertContacts}
-                  onImportBirthdaysAsEvents={handleImportBirthdaysAsEvents}
-                  onCreateEventForContact={(contact) => {
-                    setEditingEvent(null);
-                    setPrefillContactForEvent(contact);
-                    setIsEventModalOpen(true);
-                  }}
-                  onMergeDuplicateContact={handleMergeDuplicateContact}
-                  showToast={showToast}
-                />
               ) : (
-                <TemplatesStudio
-                  list={effectiveActiveList}
-                  onSaveTemplates={handleSaveTemplates}
-                  onOpenGoogleSync={
-                    user ? () => setIsSyncModalOpen(true) : undefined
+                <React.Suspense
+                  fallback={
+                    <div className="surface-card rounded-xl p-10 text-center text-sm text-stone-500 dark:text-purple-200/70">
+                      טוען תצוגה...
+                    </div>
                   }
-                />
+                >
+                  {activeView === 'timeline' ? (
+                    <TimelineDisplayPage
+                      list={effectiveActiveList}
+                      events={effectiveEvents}
+                      contacts={effectiveContacts}
+                      userEmail={user?.email || ''}
+                    />
+                  ) : activeView === 'contacts' ? (
+                    <ContactsDirectory
+                      contacts={effectiveContacts}
+                      events={effectiveEvents}
+                      activeList={effectiveActiveList}
+                      isSignedIn={Boolean(user)}
+                      onAddContact={handleAddContact}
+                      onUpdateContact={handleUpdateContact}
+                      onDeleteContact={handleDeleteContact}
+                      onBulkUpsertContacts={handleBulkUpsertContacts}
+                      onImportBirthdaysAsEvents={handleImportBirthdaysAsEvents}
+                      onCreateEventForContact={(contact) => {
+                        setEditingEvent(null);
+                        setPrefillContactForEvent(contact);
+                        setIsEventModalOpen(true);
+                      }}
+                      onMergeDuplicateContact={handleMergeDuplicateContact}
+                      showToast={showToast}
+                    />
+                  ) : (
+                    <TemplatesStudio
+                      list={effectiveActiveList}
+                      onSaveTemplates={handleSaveTemplates}
+                      onOpenGoogleSync={
+                        user ? () => setIsSyncModalOpen(true) : undefined
+                      }
+                    />
+                  )}
+                </React.Suspense>
               )}
             </div>
           </div>
@@ -1627,26 +1438,32 @@ function MainApp() {
             onClose={() => setIsSubmissionsInboxOpen(false)}
             onApprove={handleApproveSubmission}
             onReject={handleRejectSubmission}
+            onDelete={handleDeleteSubmission}
           />
 
-          <ExcelImportModal
-            open={isExcelModalOpen}
-            list={effectiveActiveList}
-            existingEvents={effectiveEvents}
-            onClose={() => setIsExcelModalOpen(false)}
-            onImport={handleExcelImport}
-          />
-
-          <CalendarImportModal
-            open={calendarImportState.open}
-            initialTab={calendarImportState.tab}
-            isSignedIn={Boolean(user)}
-            activeList={effectiveActiveList}
-            existingEvents={effectiveEvents}
-            onSignIn={handleSignIn}
-            onClose={() => setCalendarImportState((prev) => ({ ...prev, open: false }))}
-            onImport={handleCalendarImportComplete}
-          />
+          <React.Suspense fallback={null}>
+            {isExcelModalOpen && (
+              <ExcelImportModal
+                open={isExcelModalOpen}
+                list={effectiveActiveList}
+                existingEvents={effectiveEvents}
+                onClose={() => setIsExcelModalOpen(false)}
+                onImport={handleExcelImport}
+              />
+            )}
+            {calendarImportState.open && (
+              <CalendarImportModal
+                open={calendarImportState.open}
+                initialTab={calendarImportState.tab}
+                isSignedIn={Boolean(user)}
+                activeList={effectiveActiveList}
+                existingEvents={effectiveEvents}
+                onSignIn={handleSignIn}
+                onClose={() => setCalendarImportState((prev) => ({ ...prev, open: false }))}
+                onImport={handleCalendarImportComplete}
+              />
+            )}
+          </React.Suspense>
 
           <ListSettingsModal
             open={isSettingsModalOpen}
@@ -1662,27 +1479,31 @@ function MainApp() {
             onToggleShare={handleToggleShare}
           />
 
-          <GoogleSyncModal
-            open={isSyncModalOpen}
-            list={effectiveActiveList}
-            events={effectiveEvents}
-            contacts={effectiveContacts}
-            onClose={() => setIsSyncModalOpen(false)}
-            onOpenReminderSettings={() => {
-              setIsSyncModalOpen(false);
-              setIsSettingsModalOpen(true);
-            }}
-            onSyncComplete={async (calId, calSummary, syncedIso, syncedHash) => {
-              await updateListCalendarSync(
-                effectiveActiveList.id,
-                calId,
-                calSummary,
-                syncedIso,
-                syncedHash
-              );
-              showToast('הסנכרון ליומן גוגל נשמר בהצלחה');
-            }}
-          />
+          <React.Suspense fallback={null}>
+            {isSyncModalOpen && (
+              <GoogleSyncModal
+                open={isSyncModalOpen}
+                list={effectiveActiveList}
+                events={effectiveEvents}
+                contacts={effectiveContacts}
+                onClose={() => setIsSyncModalOpen(false)}
+                onOpenReminderSettings={() => {
+                  setIsSyncModalOpen(false);
+                  setIsSettingsModalOpen(true);
+                }}
+                onSyncComplete={async (calId, calSummary, syncedIso, syncedHash) => {
+                  await updateListCalendarSync(
+                    effectiveActiveList.id,
+                    calId,
+                    calSummary,
+                    syncedIso,
+                    syncedHash
+                  );
+                  showToast('הסנכרון ליומן גוגל נשמר בהצלחה');
+                }}
+              />
+            )}
+          </React.Suspense>
         </>
       )}
 

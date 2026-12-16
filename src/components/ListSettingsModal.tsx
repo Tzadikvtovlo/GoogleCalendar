@@ -19,6 +19,7 @@ import {
   YahrzeitDay30Rule,
 } from '../types/calendar';
 import { YearsAheadControl } from './YearsAheadControl';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface ListSettingsModalProps {
   open: boolean;
@@ -60,6 +61,8 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
   );
   const [showPerTypeReminders, setShowPerTypeReminders] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  useModalEscape(open, onClose, isSaving);
 
   useEffect(() => {
     if (!open) return;
@@ -122,6 +125,9 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSaving) onClose();
+      }}
     >
       <div className="w-full max-w-lg surface-modal rounded-2xl overflow-hidden my-6">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -165,7 +171,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-stone-700 dark:text-purple-200 mb-1.5">
                 שנים קדימה לחישוב וסנכרון
@@ -208,21 +214,31 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
               <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-purple-100 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={reminderSettings.enabled && reminderSettings.preset !== 'none'}
-                  onChange={(e) =>
-                    setReminderSettings((prev) => ({
-                      ...prev,
-                      enabled: e.target.checked,
-                      preset: e.target.checked && prev.preset === 'none' ? 'evening_before_20' : prev.preset,
-                    }))
-                  }
+                  checked={reminderSettings.enabled}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setReminderSettings((prev) => {
+                      const hasPerType = Boolean(
+                        prev.perTypePresets &&
+                          Object.values(prev.perTypePresets).some((p) => Boolean(p) && p !== 'none')
+                      );
+                      return {
+                        ...prev,
+                        enabled: checked,
+                        preset:
+                          checked && prev.preset === 'none' && !hasPerType
+                            ? 'evening_before_20'
+                            : prev.preset,
+                      };
+                    });
+                  }}
                   className="rounded border-amber-800/40 dark:border-amber-400/40 cursor-pointer"
                 />
                 <span>מופעל</span>
               </label>
             </div>
 
-            {reminderSettings.enabled && reminderSettings.preset !== 'none' && (
+            {reminderSettings.enabled && (
               <div className="space-y-3 pt-1">
                 <div>
                   <label className="block text-[11px] font-medium text-stone-700 dark:text-purple-200 mb-1">
@@ -234,7 +250,7 @@ export const ListSettingsModal: React.FC<ListSettingsModalProps> = ({
                       const val = e.target.value as ReminderTimingPreset;
                       setReminderSettings((prev) => ({
                         ...prev,
-                        enabled: val !== 'none',
+                        enabled: true,
                         preset: val,
                       }));
                     }}

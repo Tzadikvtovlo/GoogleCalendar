@@ -13,6 +13,7 @@ interface HeaderProps {
   onOpenSync: () => void;
   onOpenExcel: () => void;
   isSharedMode?: boolean;
+  showAppNav?: boolean;
   hasPendingSync?: boolean;
   contactsCount?: number;
 }
@@ -26,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSync,
   onOpenExcel,
   isSharedMode = false,
+  showAppNav = true,
   hasPendingSync = false,
   contactsCount = 0,
 }) => {
@@ -55,8 +57,8 @@ export const Header: React.FC<HeaderProps> = ({
         </a>
 
         {/* Zone 2: Clean single-line text navigation links (Desktop) */}
-        {!isSharedMode ? (
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+        {!isSharedMode && showAppNav ? (
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm font-medium">
             {navItems.map((item) => (
               <button
                 key={item.key}
@@ -84,11 +86,11 @@ export const Header: React.FC<HeaderProps> = ({
               ייבוא מאקסל
             </button>
           </nav>
-        ) : (
-          <div className="hidden md:block text-sm text-stone-600 dark:text-purple-200/75 whitespace-nowrap">
+        ) : isSharedMode ? (
+          <div className="hidden lg:block text-sm text-stone-600 dark:text-purple-200/75 whitespace-nowrap">
             תצוגת רשימה משותפת
           </div>
-        )}
+        ) : null}
 
         {/* Zone 3: Single Primary Action */}
         <div className="flex items-center shrink-0">
@@ -129,10 +131,10 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Mobile / Narrow Viewport Navigation Strip */}
-      {!isSharedMode && (
+      {!isSharedMode && showAppNav && (
         <nav
           aria-label="ניווט ראשי במובייל"
-          className="flex md:hidden items-center gap-4 px-4 pb-2.5 pt-1 border-t border-amber-800/10 dark:border-amber-400/10 overflow-x-auto text-xs font-medium"
+          className="flex lg:hidden flex-wrap items-center gap-x-4 gap-y-1.5 px-4 pb-2.5 pt-1 border-t border-amber-800/10 dark:border-amber-400/10 text-xs font-medium"
         >
           {navItems.map((item) => (
             <button

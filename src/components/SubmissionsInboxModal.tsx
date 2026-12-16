@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Inbox, Mail, Phone, Trash2, X } from 'lucide-react';
 import { EVENT_TYPE_LABELS, EventSubmissionDoc } from '../types/calendar';
 import { formatHebrewDate } from '../lib/hebrewEngine';
+import { useModalEscape } from '../lib/useModalEffects';
 
 interface SubmissionsInboxModalProps {
   open: boolean;
@@ -9,6 +10,7 @@ interface SubmissionsInboxModalProps {
   onClose: () => void;
   onApprove: (sub: EventSubmissionDoc, alsoSaveContact: boolean) => Promise<void>;
   onReject: (sub: EventSubmissionDoc) => Promise<void>;
+  onDelete?: (sub: EventSubmissionDoc) => Promise<void>;
 }
 
 export const SubmissionsInboxModal: React.FC<SubmissionsInboxModalProps> = ({
@@ -17,13 +19,18 @@ export const SubmissionsInboxModal: React.FC<SubmissionsInboxModalProps> = ({
   onClose,
   onApprove,
   onReject,
+  onDelete,
 }) => {
   const [alsoSaveContact, setAlsoSaveContact] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showRejected, setShowRejected] = useState(false);
+
+  useModalEscape(open, onClose, Boolean(busyId));
 
   if (!open) return null;
 
   const pending = submissions.filter((s) => s.status === 'pending');
+  const rejected = submissions.filter((s) => s.status === 'rejected');
 
   const handleApprove = async (sub: EventSubmissionDoc) => {
     setBusyId(sub.id);
@@ -43,11 +50,24 @@ export const SubmissionsInboxModal: React.FC<SubmissionsInboxModalProps> = ({
     }
   };
 
+  const handleDelete = async (sub: EventSubmissionDoc) => {
+    if (!onDelete) return;
+    setBusyId(sub.id);
+    try {
+      await onDelete(sub);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busyId) onClose();
+      }}
     >
       <div className="w-full max-w-xl surface-modal rounded-2xl overflow-hidden flex flex-col max-h-[85vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-800/20 dark:border-amber-400/20">
@@ -138,16 +158,79 @@ export const SubmissionsInboxModal: React.FC<SubmissionsInboxModalProps> = ({
                           disabled={busyId === sub.id}
                           onClick={() => void handleReject(sub)}
                           title="דחה הצעה"
-                          className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer disabled:opacity-50"
+                          className="p-1.5 rounded-lg text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 cursor-pointer disabled:opacity-50"
                         >
-                          <Trash2 size={15} />
+                          <X size={15} />
                         </button>
+                        {onDelete && (
+                          <button
+                            type="button"
+                            disabled={busyId === sub.id}
+                            onClick={() => void handleDelete(sub)}
+                            title="מחק פנייה לצמיתות"
+                            className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
             </>
+          )}
+
+          {rejected.length > 0 && (
+            <div className="pt-3 border-t border-amber-800/15 dark:border-amber-400/15 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowRejected((v) => !v)}
+                className="text-xs font-medium text-stone-600 dark:text-purple-200/75 hover:text-purple-950 dark:hover:text-amber-200 cursor-pointer"
+              >
+                {showRejected ? 'הסתר פניות שנדחו' : `הצג פניות שנדחו (${rejected.length})`}
+              </button>
+              {showRejected && (
+                <div className="space-y-2">
+                  {rejected.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="p-3 rounded-xl border border-amber-800/15 dark:border-amber-400/15 bg-[#f8f2e6]/60 dark:bg-[#130824]/60 flex items-center justify-between gap-3 opacity-80"
+                    >
+                      <div className="text-xs">
+                        <span className="font-semibold text-purple-950 dark:text-amber-100">
+                          {sub.firstName} {sub.lastName}
+                        </span>{' '}
+                        <span className="text-stone-500 dark:text-purple-200/70">
+                          · {EVENT_TYPE_LABELS[sub.eventType]} · {formatHebrewDate(sub.hebDay, sub.hebMonth, sub.hebYear)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === sub.id}
+                          onClick={() => void handleApprove(sub)}
+                          className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-amber-800/25 dark:border-amber-400/25 text-purple-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-purple-900/40 cursor-pointer disabled:opacity-50"
+                        >
+                          אשר בכל זאת
+                        </button>
+                        {onDelete && (
+                          <button
+                            type="button"
+                            disabled={busyId === sub.id}
+                            onClick={() => void handleDelete(sub)}
+                            title="מחק פנייה לצמיתות"
+                            className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

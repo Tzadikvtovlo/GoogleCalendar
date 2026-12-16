@@ -1130,7 +1130,23 @@ export function subscribeUserContacts(
   }
   setRef.add(onChange);
   void refreshUserContacts(uid);
+
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void refreshUserContacts(uid);
+    }
+  }, 25000);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void refreshUserContacts(uid);
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
+
   return () => {
+    window.clearInterval(pollId);
+    document.removeEventListener('visibilitychange', handleVisibility);
     const cur = contactSubscribersByUid.get(uid);
     if (cur) {
       cur.delete(onChange);
@@ -1217,6 +1233,44 @@ export async function deleteUserContact(uid: string, contactId: string): Promise
     await refreshUserContacts(uid);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function reassignContactAcrossUserLists(
+  uid: string,
+  oldContactIds: string[],
+  newContactId: string
+): Promise<void> {
+  const targetSet = new Set(oldContactIds.filter(Boolean));
+  if (targetSet.size === 0) return;
+  try {
+    const userLists = await restRunQuery<Omit<EventListDoc, 'id'>>(
+      '',
+      'lists',
+      [{ field: 'ownerId', value: uid }],
+      true
+    );
+    for (const lst of userLists) {
+      const listEvents = await restRunQuery<Omit<HebrewEventDoc, 'id'>>(
+        `lists/${lst.id}`,
+        'events',
+        [{ field: 'ownerId', value: uid }],
+        true
+      );
+      const writes = listEvents
+        .filter((ev) => ev.contactId && targetSet.has(ev.contactId))
+        .map((ev) =>
+          buildUpdateWrite(`lists/${lst.id}/events/${ev.id}`, {
+            contactId: newContactId.trim().slice(0, 128),
+          })
+        );
+      if (writes.length > 0) {
+        await restCommit(writes, true);
+        await refreshListEvents(lst.id, uid);
+      }
+    }
+  } catch (error) {
+    console.error('Failed reassigning contact across user lists:', error);
   }
 }
 
@@ -1363,7 +1417,23 @@ export function subscribeShareSubmissions(
   }
   setRef.add(onChange);
   void refreshShareSubmissions(shareId, uid);
+
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void refreshShareSubmissions(shareId, uid);
+    }
+  }, 25000);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void refreshShareSubmissions(shareId, uid);
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
+
   return () => {
+    window.clearInterval(pollId);
+    document.removeEventListener('visibilitychange', handleVisibility);
     const cur = submissionSubscribersByKey.get(key);
     if (cur) {
       cur.delete(onChange);

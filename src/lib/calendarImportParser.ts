@@ -704,7 +704,24 @@ export function buildImportPayloadFromCandidates(
       hebMonth: c.hebMonth,
       hebYear: c.hebYear,
       adarPreference: c.adarPreference,
-      enableMilestones: c.enableMilestones,
+      enableMilestones: existing
+        ? c.eventType === 'birthday'
+          ? existing.enableMilestones
+          : false
+        : c.enableMilestones,
+      ...(existing
+        ? {
+            startTime: existing.startTime || '',
+            endTime: existing.endTime || '',
+            recurrenceFrequency: existing.recurrenceFrequency || 'yearly',
+            ...(existing.recurrenceFrequency === 'monthly' && existing.monthlyCount
+              ? { monthlyCount: existing.monthlyCount }
+              : {}),
+            email: existing.email || '',
+            phone: existing.phone || '',
+            contactId: existing.contactId || '',
+          }
+        : {}),
       notes,
     };
 

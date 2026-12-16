@@ -33,6 +33,7 @@ import {
   guessEventTypeFromSheetName,
   parseExcelFile,
 } from '../lib/excelParser';
+import { useModalEscape } from '../lib/useModalEffects';
 
 export type SheetDestinationMode = 'current' | 'shared_new' | 'separate';
 
@@ -83,6 +84,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const [isParsing, setIsParsing] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState('');
+  const [rowOverrides, setRowOverrides] = useState<
+    Record<string, { firstName?: string; lastName?: string; eventType?: EventType }>
+  >({});
 
   const nonEmptySheetNames = useMemo(() => {
     if (!workbook) return [];
@@ -114,10 +118,29 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         sheetObj.displayName || sKey,
         sKey
       );
-      combined.push(...rows);
+      for (const r of rows) {
+        const key = `${r.sheetKey || 's'}_${r.rowIndex}`;
+        const ov = rowOverrides[key];
+        if (ov) {
+          const nextFirst = ov.firstName !== undefined ? ov.firstName : r.firstName;
+          const nextLast = ov.lastName !== undefined ? ov.lastName : r.lastName;
+          const nextType = ov.eventType !== undefined ? ov.eventType : r.eventType;
+          const hasName = Boolean(nextFirst.trim() || nextLast.trim());
+          combined.push({
+            ...r,
+            firstName: nextFirst,
+            lastName: nextLast,
+            eventType: nextType,
+            valid: hasName && Boolean(r.hebDay && r.hebMonth),
+            error: !hasName ? 'חסר שם' : r.error === 'חסר שם' ? undefined : r.error,
+          });
+        } else {
+          combined.push(r);
+        }
+      }
     }
     return combined;
-  }, [workbook, phase, selectedSheets, sheetConfigs, existingEvents]);
+  }, [workbook, phase, selectedSheets, sheetConfigs, existingEvents, rowOverrides]);
 
   const stats = useMemo(() => {
     const valid = previewRows.filter((r) => r.valid).length;
@@ -127,19 +150,22 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     return { valid, invalid, warnings, duplicates };
   }, [previewRows]);
 
-  if (!open) return null;
-
   const resetAndClose = () => {
     setPhase('upload');
     setWorkbook(null);
     setSelectedSheets([]);
     setMappingIndex(0);
     setSheetConfigs({});
+    setRowOverrides({});
     setSharedNewListName('');
     setGoogleSheetUrl('');
     setError('');
     onClose();
   };
+
+  useModalEscape(open, resetAndClose, isImporting || isParsing);
+
+  if (!open) return null;
 
   const initializeWorkbookFlow = (parsed: ParsedWorkbook) => {
     const validKeys = parsed.sheetNames.filter(
@@ -167,6 +193,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
     setWorkbook(parsed);
     setSheetConfigs(initialConfigs);
+    setRowOverrides({});
     setSharedNewListName(baseFileTitle.slice(0, 100));
     setSelectedSheets(validKeys);
     setMappingIndex(0);
@@ -289,6 +316,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           hebYear: r.hebYear,
           adarPreference: r.adarPreference,
           enableMilestones: r.eventType === 'birthday',
+          ...(r.startTime ? { startTime: r.startTime } : {}),
+          ...(r.endTime ? { endTime: r.endTime } : {}),
+          ...(r.recurrenceFrequency ? { recurrenceFrequency: r.recurrenceFrequency } : {}),
           email: r.email || '',
           phone: r.phone || '',
           notes: r.notes,
@@ -361,6 +391,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isImporting && !isParsing) resetAndClose();
+      }}
     >
       <div className="w-full max-w-4xl surface-modal rounded-2xl my-6 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
@@ -468,7 +501,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={downloadSampleExcel}
+                  onClick={() => void downloadSampleExcel()}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-amber-800/30 dark:border-amber-400/30 bg-[#fffdf8] dark:bg-[#180c2c] text-purple-950 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-purple-900/35 cursor-pointer whitespace-nowrap"
                 >
                   <Download size={14} />
@@ -882,11 +915,56 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                         <td className="py-2 px-3 font-mono-num text-stone-400 dark:text-purple-300/55">
                           {row.rowIndex}
                         </td>
-                        <td className="py-2 px-3 font-medium text-purple-950 dark:text-amber-50">
-                          {[row.firstName, row.lastName].filter(Boolean).join(' ') || '—'}
+                        <td className="py-2 px-2">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={row.firstName}
+                              maxLength={80}
+                              placeholder="פרטי"
+                              onChange={(e) => {
+                                const k = `${row.sheetKey || 's'}_${row.rowIndex}`;
+                                setRowOverrides((prev) => ({
+                                  ...prev,
+                                  [k]: { ...prev[k], firstName: e.target.value },
+                                }));
+                              }}
+                              className="w-24 px-1.5 py-1 rounded border border-amber-800/20 dark:border-amber-400/20 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-50"
+                            />
+                            <input
+                              type="text"
+                              value={row.lastName}
+                              maxLength={80}
+                              placeholder="משפחה"
+                              onChange={(e) => {
+                                const k = `${row.sheetKey || 's'}_${row.rowIndex}`;
+                                setRowOverrides((prev) => ({
+                                  ...prev,
+                                  [k]: { ...prev[k], lastName: e.target.value },
+                                }));
+                              }}
+                              className="w-24 px-1.5 py-1 rounded border border-amber-800/20 dark:border-amber-400/20 bg-[#fffdf8] dark:bg-[#140a24] text-purple-950 dark:text-amber-50"
+                            />
+                          </div>
                         </td>
-                        <td className="py-2 px-3 text-stone-600 dark:text-purple-200/80">
-                          {EVENT_TYPE_LABELS[row.eventType]}
+                        <td className="py-2 px-2">
+                          <select
+                            value={row.eventType}
+                            onChange={(e) => {
+                              const k = `${row.sheetKey || 's'}_${row.rowIndex}`;
+                              setRowOverrides((prev) => ({
+                                ...prev,
+                                [k]: { ...prev[k], eventType: e.target.value as EventType },
+                              }));
+                            }}
+                            className="px-2 py-1 rounded border border-amber-800/20 dark:border-amber-400/20 bg-[#fffdf8] dark:bg-[#140a24] text-stone-800 dark:text-purple-100"
+                          >
+                            {Object.entries(EVENT_TYPE_LABELS).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="py-2 px-3 text-purple-950 dark:text-amber-50">
                           {row.hebrewPreview}

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Download,
   FileSpreadsheet,
   LogIn,
@@ -57,6 +59,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
 }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState('');
+  const [mobileExpanded, setMobileExpanded] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +72,28 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
   const activeList = lists.find((l) => l.id === activeListId) || null;
 
   return (
-    <aside className="no-print w-full lg:w-[276px] shrink-0 space-y-5">
+    <aside className="no-print w-full lg:w-[276px] shrink-0 space-y-4 lg:space-y-5">
+      {/* Mobile Collapsible Summary Header */}
+      <button
+        type="button"
+        onClick={() => setMobileExpanded((prev) => !prev)}
+        className="lg:hidden w-full surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-right cursor-pointer"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] text-stone-500 dark:text-purple-200/70">
+            רשימה פעילה ({lists.length})
+          </div>
+          <div className="text-sm font-bold text-purple-950 dark:text-amber-100 truncate">
+            {activeList?.name || 'הרשימות שלי'}
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-900 dark:text-amber-300 shrink-0">
+          <span>{mobileExpanded ? 'סגור תפריט' : 'רשימות וייצוא'}</span>
+          {mobileExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </span>
+      </button>
+
+      <div className={`${mobileExpanded ? 'space-y-4' : 'hidden'} lg:block lg:space-y-5`}>
       {/* Lists Panel */}
       <div className="surface-card rounded-2xl p-4 space-y-4">
         <div className="flex items-center justify-between">
@@ -141,7 +165,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteList(list)}
-                    className={`opacity-0 group-hover:opacity-100 p-1 transition-opacity cursor-pointer ${
+                    className={`opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 focus:opacity-100 p-1 transition-opacity cursor-pointer ${
                       isSelected
                         ? 'text-amber-200/75 hover:text-red-300'
                         : 'text-stone-400 hover:text-red-600 dark:hover:text-red-400'
@@ -314,6 +338,7 @@ export const ListSidebar: React.FC<ListSidebarProps> = ({
             </button>
           </div>
         )}
+      </div>
       </div>
     </aside>
   );

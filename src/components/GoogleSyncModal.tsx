@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Download, RefreshCw, X } from 'lucide-react';
 import { ContactDoc, DEFAULT_REMINDER_SETTINGS, EventListDoc, HebrewEventDoc, REMINDER_PRESET_LABELS } from '../types/calendar';
-import { computeAllUpcomingOccurrences, computeListSyncSignature } from '../lib/hebrewEngine';
+import { computeAllUpcomingOccurrences, computeListSyncSignature, toIsoDateString } from '../lib/hebrewEngine';
+import { useModalEscape } from '../lib/useModalEffects';
 import { authorizeCalendarToken, getAccessToken } from '../lib/firebase';
 import { downloadIcsFile, generateIcsContent } from '../lib/icsGenerator';
 import {
@@ -184,7 +185,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
         list.reminderSettings || DEFAULT_REMINDER_SETTINGS
       );
       setResult(res);
-      const nowIso = new Date().toISOString().slice(0, 10);
+      const nowIso = toIsoDateString();
       const syncedHash = computeListSyncSignature(list, events, contacts);
       await onSyncComplete(plan.calendarId, plan.calendarSummary, nowIso, syncedHash);
     } catch (e: any) {
@@ -194,6 +195,8 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
     }
   };
 
+  useModalEscape(open, onClose, isSyncing || isPlanning || isLoadingCalendars);
+
   if (!open) return null;
 
   return (
@@ -201,6 +204,9 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d051a]/65 backdrop-blur-[3px] p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSyncing) onClose();
+      }}
     >
       <div className="w-full max-w-lg surface-modal rounded-2xl p-6 space-y-5">
         <div className="flex items-center justify-between">
@@ -307,7 +313,13 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
               <span className="text-stone-700 dark:text-purple-100/85">
                 {(() => {
                   const r = list.reminderSettings || DEFAULT_REMINDER_SETTINGS;
-                  if (!r.enabled || r.preset === 'none') return 'תזכורות: כבויות';
+                  if (!r.enabled) return 'תזכורות: כבויות';
+                  const hasPerType = Object.values(r.perTypePresets || {}).some(
+                    (p) => Boolean(p) && p !== 'none'
+                  );
+                  if (r.preset === 'none') {
+                    return hasPerType ? 'תזכורת פעילה לפי סוג אירוע' : 'תזכורות: כבויות';
+                  }
                   const adv = r.advanceBeforeShabbatChag
                     ? ` · הקדמה לערב שבת/חג (${String(r.erevShabbatChagHour).padStart(2, '0')}:00)`
                     : '';

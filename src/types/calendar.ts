@@ -266,6 +266,9 @@ export type ExcelColumnField =
   | 'hebYear'
   | 'afterSunset'
   | 'adarPreference'
+  | 'startTime'
+  | 'endTime'
+  | 'recurrenceFrequency'
   | 'email'
   | 'phone'
   | 'notes';
